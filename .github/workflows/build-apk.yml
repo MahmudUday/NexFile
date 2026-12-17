@@ -24,7 +24,6 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
-          ls -d "${ANDROID_HOME}/cmdline-tools/"*
           yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 || true
           yes | "$SDKMANAGER" --sdk_root="${ANDROID_HOME}" --licenses > /dev/null 2>&1 || true
 
@@ -56,7 +55,18 @@ jobs:
           NEXFILE_STORE_PASSWORD: nexfile123
           NEXFILE_KEY_ALIAS: nexfile
           NEXFILE_KEY_PASSWORD: nexfile123
-        run: gradle assembleRelease --no-daemon
+        run: |
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt"
+            if gradle assembleRelease --no-daemon --max-workers=2; then
+              break
+            fi
+            if [ "$attempt" = "3" ]; then
+              echo "Build failed after 3 attempts"
+              exit 1
+            fi
+            sleep 30
+          done
 
       - name: Prepare APK
         run: |
