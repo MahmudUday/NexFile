@@ -8,7 +8,7 @@ val keystorePath = System.getenv("NEXFILE_KEYSTORE")
 val hasReleaseKeystore = keystorePath != null && file(keystorePath).exists()
 
 val appVersionCode = (System.getenv("NEXFILE_VERSION_CODE") ?: "2").toIntOrNull() ?: 2
-val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.3.0"
+val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.4.0"
 
 android {
     namespace = "com.nexfile.app"

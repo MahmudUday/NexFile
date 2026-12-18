@@ -3,6 +3,7 @@ package com.nexfile.app.ui
 import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.SortMode
+import com.nexfile.app.data.ViewerKind
 import java.io.File
 
 data class Snack(val text: String, val id: Long)
@@ -25,6 +26,8 @@ data class BrowserUiState(
     val searching: Boolean = false,
     val editorFile: File? = null,
     val viewerFile: File? = null,
+    val viewerForcedKind: ViewerKind? = null,
+    val openAsFile: File? = null,
     val message: Snack? = null,
     val operationLabel: String? = null,
     val confirmDelete: Boolean = false,

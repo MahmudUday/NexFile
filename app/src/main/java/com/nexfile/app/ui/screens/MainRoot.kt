@@ -99,7 +99,8 @@ fun NexFileRoot() {
                     file = t.file ?: return@AnimatedContent,
                     keepScreenOn = state.keepScreenOn,
                     autoPlayNext = state.autoPlayNext,
-                    onClose = vm::closeViewer
+                    onClose = vm::closeViewer,
+                    forcedKind = state.viewerForcedKind
                 )
                 else -> MainTabs(vm, state)
             }
