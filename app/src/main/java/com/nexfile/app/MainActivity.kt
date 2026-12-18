@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.Settings
-import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,16 +21,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import androidx.fragment.app.FragmentActivity
+import com.nexfile.app.data.AppLock
 import com.nexfile.app.data.Prefs
 import com.nexfile.app.data.UpdateManager
+import com.nexfile.app.ui.screens.LockScreen
 import com.nexfile.app.ui.screens.NexFileRoot
 import com.nexfile.app.ui.screens.PermissionScreen
 import com.nexfile.app.ui.theme.NexColors
 import com.nexfile.app.ui.theme.NexFileTheme
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
 
     private var granted by mutableStateOf(false)
+    private var unlocked by mutableStateOf(false)
+    private var lockRequired by mutableStateOf(false)
 
     private val legacyPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
@@ -48,16 +52,40 @@ class MainActivity : ComponentActivity() {
         UpdateManager.ensureChannel(this)
         UpdateManager.schedule(this, Prefs(this).autoUpdateCheck)
         granted = hasAccess(this)
+        lockRequired = AppLock.isEnabled(this)
+        unlocked = !lockRequired
         setContent {
             NexFileTheme {
                 Surface(Modifier.fillMaxSize(), color = NexColors.Bg) {
-                    if (granted) {
-                        NexFileRoot()
-                    } else {
+                    if (!granted) {
                         PermissionScreen(onGrant = ::requestAccess)
+                    } else if (lockRequired && !unlocked) {
+                        LockScreen(onUnlock = {
+                            unlocked = true
+                            lockRequired = false
+                        })
+                    } else {
+                        NexFileRoot()
                     }
                 }
             }
+        }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        // Ask for the PIN again when the app comes back from the background.
+        if (AppLock.isEnabled(this)) {
+            unlocked = false
+            lockRequired = true
+        }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (!AppLock.isEnabled(this)) {
+            unlocked = true
+            lockRequired = false
         }
     }
 
