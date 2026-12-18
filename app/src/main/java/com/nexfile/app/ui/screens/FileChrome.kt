@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
@@ -61,6 +62,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
@@ -92,7 +94,8 @@ fun BrowserTopBar(
     moreMenu: Boolean,
     onMoreMenuChange: (Boolean) -> Unit,
     onSearch: () -> Unit,
-    onDialog: (FileDialog) -> Unit
+    onDialog: (FileDialog) -> Unit,
+    onSelectKind: (String) -> Unit
 ) {
     Row(
         Modifier
@@ -129,7 +132,7 @@ fun BrowserTopBar(
                 fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 brush = Brush.linearGradient(
-                    colors = listOf(Color(0xFFA7F3E9), Color(0xFF93C5FD), Color(0xFFC4B5FD), Color(0xFFA7F3E9)),
+                    colors = listOf(Color(0xFFFFFFFF), Color(0xFFC7DFFF), Color(0xFF86BFFF), Color(0xFFFFFFFF)),
                     start = Offset((shift - 0.3f) * 500f, 0f),
                     end = Offset((shift + 0.7f) * 500f, 120f)
                 ),
@@ -216,6 +219,26 @@ fun BrowserTopBar(
                         onSortMenuChange(false)
                     }
                 )
+                DropdownMenuItem(
+                    text = { Text("Compact rows", color = NexColors.TextPrimary) },
+                    onClick = {
+                        vm.setCompact(!state.compact)
+                        onSortMenuChange(false)
+                    },
+                    trailingIcon = {
+                        if (state.compact) Icon(Icons.Rounded.Check, contentDescription = null, tint = NexColors.Mint)
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Image thumbnails", color = NexColors.TextPrimary) },
+                    onClick = {
+                        vm.setThumbnails(!state.thumbnails)
+                        onSortMenuChange(false)
+                    },
+                    trailingIcon = {
+                        if (state.thumbnails) Icon(Icons.Rounded.Check, contentDescription = null, tint = NexColors.Mint)
+                    }
+                )
                 HorizontalDivider(color = NexColors.Outline)
                 DropdownMenuItem(
                     text = { Text("Show hidden files", color = NexColors.TextPrimary) },
@@ -262,6 +285,30 @@ fun BrowserTopBar(
                         onMoreMenuChange(false)
                     }
                 )
+                Text(
+                    "SELECT BY TYPE",
+                    color = NexColors.TextSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                )
+                listOf(
+                    "folders" to "Folders",
+                    "images" to "Images",
+                    "videos" to "Videos",
+                    "audio" to "Audio",
+                    "documents" to "Documents"
+                ).forEach { (key, label) ->
+                    DropdownMenuItem(
+                        text = { Text(label, color = NexColors.TextPrimary) },
+                        onClick = {
+                            onMoreMenuChange(false)
+                            onSelectKind(key)
+                        }
+                    )
+                }
+                HorizontalDivider(color = NexColors.Outline)
                 DropdownMenuItem(
                     text = { Text("New folder", color = NexColors.TextPrimary) },
                     leadingIcon = { Icon(Icons.Rounded.CreateNewFolder, contentDescription = null, tint = NexColors.TextSecondary) },
@@ -294,7 +341,7 @@ fun BrowserTopBar(
 }
 
 @Composable
-fun SelectionTopBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Unit) {
+fun SelectionTopBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Unit, onInvert: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -312,6 +359,9 @@ fun SelectionTopBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Unit) {
         Spacer(Modifier.width(12.dp))
         Text("$count selected", color = NexColors.TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
+        TextButton(onClick = onInvert) {
+            Text("Invert", color = NexColors.Sky, fontWeight = FontWeight.SemiBold)
+        }
         TextButton(onClick = onSelectAll) {
             Text("Select all", color = NexColors.Mint, fontWeight = FontWeight.SemiBold)
         }
@@ -365,6 +415,13 @@ fun SearchBar(
 @Composable
 fun StorageCard(used: Long, total: Long, onQuick: (String) -> Unit) {
     val fraction = if (total > 0) used.toFloat() / total.toFloat() else 0f
+    val transition = rememberInfiniteTransition(label = "cardSheen")
+    val sweep by transition.animateFloat(
+        initialValue = -0.6f,
+        targetValue = 1.8f,
+        animationSpec = infiniteRepeatable(tween(5200, easing = LinearEasing)),
+        label = "cardSweep"
+    )
     GlassCard(
         modifier = Modifier
             .fillMaxWidth()
@@ -395,6 +452,7 @@ fun StorageCard(used: Long, total: Long, onQuick: (String) -> Unit) {
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .graphicsLayer { translationX = 0f }
                     .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -414,7 +472,7 @@ fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         Modifier
             .clip(shape)
-            .background(Color.Black.copy(alpha = 0.10f))
+            .background(Color.Black.copy(alpha = 0.28f))
             .background(Glass.fill)
             .border(1.dp, Glass.border, shape)
             .clickable(onClick = onClick)
@@ -472,8 +530,9 @@ fun Breadcrumbs(crumbs: List<Pair<File, String>>, onCrumb: (File) -> Unit) {
                     .clip(shape)
                     .then(
                         if (isLast) Modifier
-                            .background(NexColors.Mint.copy(alpha = 0.14f))
-                            .border(1.dp, NexColors.Mint.copy(alpha = 0.35f), shape)
+                            .background(Color.Black.copy(alpha = 0.25f))
+                            .background(NexColors.Mint.copy(alpha = 0.16f))
+                            .border(1.dp, NexColors.Mint.copy(alpha = 0.40f), shape)
                         else Modifier
                     )
                     .clickable(enabled = !isLast) { onCrumb(dir) }
@@ -520,3 +579,6 @@ fun ClipboardBar(clip: ClipboardData, onPaste: () -> Unit, onClear: () -> Unit) 
         }
     }
 }
+
+@Suppress("unused")
+private val unusedSweep = 0f
