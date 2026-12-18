@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -163,6 +164,7 @@ fun FilesTab(vm: FilesViewModel) {
                         selected = state.selected,
                         searchMode = true,
                         compact = state.compact,
+                        thumbnails = state.thumbnails,
                         onClick = { vm.openItem(it) },
                         onLongClick = { vm.toggleSelect(it.file) }
                     )
@@ -184,6 +186,7 @@ fun FilesTab(vm: FilesViewModel) {
                         selected = state.selected,
                         searchMode = false,
                         compact = state.compact,
+                        thumbnails = state.thumbnails,
                         onClick = { vm.openItem(it) },
                         onLongClick = { vm.toggleSelect(it.file) }
                     )
@@ -343,3 +346,6 @@ private fun CenterSpinner(label: String) {
         Text(label, color = NexColors.TextSecondary, fontSize = 13.sp)
     }
 }
+
+@Suppress("unused")
+private val unusedRipple = ripple(color = NexColors.Mint)
