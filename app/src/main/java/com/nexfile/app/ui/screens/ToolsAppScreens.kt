@@ -46,8 +46,6 @@ import com.nexfile.app.ui.components.ChoiceChip
 import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.NexTextField
 import com.nexfile.app.ui.components.OperationOverlay
-import com.nexfile.app.ui.components.ToolHeader
-import com.nexfile.app.ui.components.ToolScreenFrame
 import com.nexfile.app.ui.theme.NexColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -401,7 +399,6 @@ fun QrShareScreen(onBack: () -> Unit) {
         title = "QR & Wi-Fi share",
         subtitle = "Others can scan the QR code and download over your local Wi-Fi. Nothing goes to the internet.",
         onBack = { stop(); onBack() },
-        onClose = null,
         trailing = { ToolButton(text = "Folder", onClick = { stop(); picking = true }, tint = NexColors.Sky) }
     ) {
         ToolCard(tint = NexColors.Blue.copy(alpha = 0.35f)) {
