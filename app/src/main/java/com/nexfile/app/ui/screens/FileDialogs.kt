@@ -1,12 +1,17 @@
 package com.nexfile.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,9 +34,9 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,12 +46,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
+import com.nexfile.app.ui.components.Glass
+import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.NexTextField
 import com.nexfile.app.ui.components.TypeIcon
 import com.nexfile.app.ui.theme.NexColors
@@ -59,6 +67,8 @@ sealed interface FileDialog {
     data object NewFile : FileDialog
     data object CreateMenu : FileDialog
 }
+
+private val DialogBg = Color(0xFF10182B)
 
 @Composable
 fun SelectionActionBar(
@@ -75,17 +85,16 @@ fun SelectionActionBar(
 ) {
     val single = selectedCount == 1 && selectedItems.size == 1
     val onlyItem = selectedItems.firstOrNull()
-    Surface(
-        color = NexColors.Surface,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        border = BorderStroke(1.dp, NexColors.Outline.copy(alpha = 0.7f)),
-        modifier = Modifier.fillMaxWidth()
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 10.dp),
+        shape = RoundedCornerShape(28.dp),
+        tint = NexColors.Mint,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp)
     ) {
         Row(
             Modifier
                 .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -111,17 +120,60 @@ fun SelectionActionBar(
 
 @Composable
 fun ActionItem(icon: ImageVector, label: String, onClick: () -> Unit, tint: Color = NexColors.TextPrimary) {
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.88f else 1f,
+        animationSpec = spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium),
+        label = "actionPress"
+    )
     Column(
         Modifier
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(RoundedCornerShape(16.dp))
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(color = tint.copy(alpha = 0.35f)),
+                onClick = onClick
+            )
+            .padding(horizontal = 13.dp, vertical = 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(icon, contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
         Spacer(Modifier.height(3.dp))
-        Text(label, color = tint.copy(alpha = 0.9f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
+        Text(label, color = tint.copy(alpha = 0.92f), fontSize = 11.sp, fontWeight = FontWeight.Medium)
     }
+}
+
+@Composable
+fun ConfirmDialog(
+    title: String,
+    message: String,
+    confirmLabel: String,
+    danger: Boolean = false,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = DialogBg,
+        shape = RoundedCornerShape(28.dp),
+        title = { Text(title, color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
+        text = { Text(message, color = NexColors.TextSecondary, fontSize = 14.sp, lineHeight = 20.sp) },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(confirmLabel, color = if (danger) NexColors.Red else NexColors.Mint, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = NexColors.TextSecondary)
+            }
+        }
+    )
 }
 
 @Composable
@@ -136,8 +188,8 @@ fun NameInputDialog(
     var value by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NexColors.Surface,
-        shape = RoundedCornerShape(24.dp),
+        containerColor = DialogBg,
+        shape = RoundedCornerShape(28.dp),
         title = { Text(title, color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             NexTextField(
@@ -170,8 +222,8 @@ fun NameInputDialog(
 fun CreateMenuDialog(onDismiss: () -> Unit, onNewFolder: () -> Unit, onNewFile: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NexColors.Surface,
-        shape = RoundedCornerShape(24.dp),
+        containerColor = DialogBg,
+        shape = RoundedCornerShape(28.dp),
         title = { Text("Create new", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = {
             Column {
@@ -201,24 +253,29 @@ fun CreateMenuDialog(onDismiss: () -> Unit, onNewFolder: () -> Unit, onNewFile: 
 
 @Composable
 fun CreateOption(icon: ImageVector, title: String, subtitle: String, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = NexColors.Surface2,
-        border = BorderStroke(1.dp, NexColors.Outline),
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick)
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(Glass.fill)
+            .clickable(onClick = onClick)
+            .padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(NexColors.accentGradientSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(icon, contentDescription = null, tint = NexColors.Mint, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column {
-                Text(title, color = NexColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                Text(subtitle, color = NexColors.TextSecondary, fontSize = 12.sp)
-            }
+        Box(
+            Modifier
+                .size(42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(NexColors.accentGradientSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = NexColors.Mint, modifier = Modifier.size(22.dp))
+        }
+        Spacer(Modifier.width(12.dp))
+        Column {
+            Text(title, color = NexColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = NexColors.TextSecondary, fontSize = 12.sp)
         }
     }
 }
@@ -227,8 +284,8 @@ fun CreateOption(icon: ImageVector, title: String, subtitle: String, onClick: ()
 fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)?) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NexColors.Surface,
-        shape = RoundedCornerShape(24.dp),
+        containerColor = DialogBg,
+        shape = RoundedCornerShape(28.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TypeIcon(item.name, item.isDirectory, boxSize = 40.dp, iconSize = 22.dp)
