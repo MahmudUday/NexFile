@@ -78,7 +78,7 @@ sealed interface FileDialog {
     data object CreateMenu : FileDialog
 }
 
-private val DialogBg = Color(0xFF10182B)
+private val DialogBg = Color(0xFF0B1017)
 
 @Composable
 fun SelectionActionBar(
@@ -170,7 +170,7 @@ fun ConfirmDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = DialogBg,
-        shape = RoundedCornerShape(28.dp),
+        shape = RoundedCornerShape(30.dp),
         title = { Text(title, color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
         text = { Text(message, color = NexColors.TextSecondary, fontSize = 14.sp, lineHeight = 20.sp) },
         confirmButton = {
@@ -268,6 +268,7 @@ fun CreateOption(icon: ImageVector, title: String, subtitle: String, onClick: ()
         Modifier
             .fillMaxWidth()
             .clip(shape)
+            .background(Glass.darkTint)
             .background(Glass.fill)
             .clickable(onClick = onClick)
             .padding(12.dp),
