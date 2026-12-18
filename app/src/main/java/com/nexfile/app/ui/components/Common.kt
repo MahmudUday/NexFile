@@ -68,7 +68,7 @@ fun visualFor(name: String, isDirectory: Boolean): Pair<ImageVector, Color> {
         FileCategory.AUDIO -> Icons.Rounded.MusicNote to NexColors.Amber
         FileCategory.DOCUMENTS -> {
             val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
-            if (ext == "pdf") Icons.Rounded.PictureAsPdf to NexColors.Red else Icons.Rounded.Description to NexColors.Blue
+            if (ext == "pdf") Icons.Rounded.PictureAsPdf to NexColors.Sky else Icons.Rounded.Description to NexColors.Blue
         }
         FileCategory.ARCHIVES -> Icons.Rounded.Archive to NexColors.Orange
         FileCategory.APKS -> Icons.Rounded.Android to NexColors.Green
@@ -164,6 +164,7 @@ fun NexTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
+                    .background(Glass.darkTint)
                     .background(Glass.fill)
                     .border(1.dp, Glass.border, shape)
                     .padding(horizontal = 13.dp, vertical = 12.dp),
@@ -210,7 +211,7 @@ fun ChoiceChip(
         label = "chipPress"
     )
     val bg by animateColorAsState(
-        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f),
+        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
         label = "chipBg"
     )
     val border by animateColorAsState(

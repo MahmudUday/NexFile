@@ -48,6 +48,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -137,10 +139,10 @@ private fun MainTabs(vm: FilesViewModel, state: BrowserUiState) {
 private fun NexBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val tabs = remember {
         listOf(
-            TabItem("Files", Icons.Rounded.Folder, NexColors.Mint),
+            TabItem("Files", Icons.Rounded.Folder, NexColors.Blue),
             TabItem("Analyze", Icons.Rounded.DonutLarge, NexColors.Sky),
-            TabItem("Trash", Icons.Rounded.DeleteOutline, NexColors.Rose),
-            TabItem("Settings", Icons.Rounded.Settings, NexColors.Lavender)
+            TabItem("Trash", Icons.Rounded.DeleteOutline, NexColors.Lavender),
+            TabItem("Settings", Icons.Rounded.Settings, Color.White)
         )
     }
     val barShape = RoundedCornerShape(32.dp)
@@ -153,8 +155,9 @@ private fun NexBottomBar(selected: Int, onSelect: (Int) -> Unit) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .shadow(26.dp, barShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
                 .clip(barShape)
-                .background(Color.Black.copy(alpha = 0.22f))
+                .background(Color.Black.copy(alpha = 0.42f))
                 .background(Glass.fill)
                 .border(1.dp, Glass.border, barShape)
                 .padding(horizontal = 6.dp, vertical = 7.dp),
@@ -207,10 +210,10 @@ private fun NexBottomBar(selected: Int, onSelect: (Int) -> Unit) {
                                 .matchParentSize()
                                 .graphicsLayer { alpha = pillAlpha }
                                 .clip(RoundedCornerShape(50))
-                                .background(Color.Black.copy(alpha = 0.10f))
-                                .background(item.tint.copy(alpha = 0.22f))
+                                .background(Color.Black.copy(alpha = 0.16f))
+                                .background(item.tint.copy(alpha = 0.24f))
                                 .background(Glass.fillFor(item.tint))
-                                .border(1.dp, item.tint.copy(alpha = 0.55f), RoundedCornerShape(50))
+                                .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.55f), item.tint.copy(alpha = 0.40f))), RoundedCornerShape(50))
                         )
                         Box(
                             Modifier
