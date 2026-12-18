@@ -40,7 +40,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -53,6 +52,7 @@ import com.nexfile.app.data.StorageAnalyzer
 import com.nexfile.app.data.StorageReport
 import com.nexfile.app.data.StorageSummary
 import com.nexfile.app.ui.FilesViewModel
+import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.GradientProgress
 import com.nexfile.app.ui.components.TypeIcon
 import com.nexfile.app.ui.components.colorForCategory
@@ -206,13 +206,12 @@ fun AnalyzerTab(vm: FilesViewModel) {
 
 @Composable
 private fun CardBox(content: @Composable ColumnScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(22.dp),
-        color = NexColors.Surface.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, NexColors.Outline.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+    GlassCard(
+        shape = RoundedCornerShape(24.dp),
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp)
     ) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp), content = content)
+        Column(content = content)
     }
 }
 
@@ -227,31 +226,31 @@ private fun SectionTitle(title: String, subtitle: String) {
 
 @Composable
 private fun OverviewCard(summary: StorageSummary) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF152A3E), Color(0xFF171B3B))))
-            .border(1.dp, NexColors.Outline.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
-            .padding(16.dp)
+    GlassCard(
+        shape = RoundedCornerShape(26.dp),
+        tint = NexColors.Indigo,
+        modifier = Modifier.fillMaxWidth(),
+        contentPadding = PaddingValues(16.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Used space", color = NexColors.TextSecondary, fontSize = 12.sp)
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    FileRepository.formatSize(summary.used),
-                    style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, brush = NexColors.textGradient)
-                )
+        Column(Modifier.fillMaxWidth()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Used space", color = NexColors.TextSecondary, fontSize = 12.sp)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        FileRepository.formatSize(summary.used),
+                        style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, brush = NexColors.textGradient)
+                    )
+                }
+                Column(horizontalAlignment = Alignment.End) {
+                    Text("Free", color = NexColors.TextSecondary, fontSize = 12.sp)
+                    Text(FileRepository.formatSize(summary.free), color = NexColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("of ${FileRepository.formatSize(summary.total)}", color = NexColors.TextSecondary, fontSize = 11.5.sp)
+                }
             }
-            Column(horizontalAlignment = Alignment.End) {
-                Text("Free", color = NexColors.TextSecondary, fontSize = 12.sp)
-                Text(FileRepository.formatSize(summary.free), color = NexColors.TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                Text("of ${FileRepository.formatSize(summary.total)}", color = NexColors.TextSecondary, fontSize = 11.5.sp)
-            }
+            Spacer(Modifier.height(12.dp))
+            GradientProgress(fraction = summary.usedFraction)
         }
-        Spacer(Modifier.height(12.dp))
-        GradientProgress(fraction = summary.usedFraction)
     }
 }
 
