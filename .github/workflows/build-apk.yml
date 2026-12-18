@@ -8,6 +8,9 @@ on:
 permissions:
   contents: write
 
+env:
+  VERSION_NAME: "1.1.0"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -32,6 +35,8 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      # The keystore is cached so every build gets the SAME signing key.
+      # Same key + higher versionCode = the new APK installs as an update.
       - name: Restore signing keystore
         id: keystore-cache
         uses: actions/cache@v4
@@ -49,12 +54,18 @@ jobs:
             -storepass nexfile123 -keypass nexfile123 \
             -dname "CN=NexFile, O=NexFile, C=BD"
 
+      - name: Verify signing keystore
+        run: |
+          keytool -list -v -keystore nexfile.keystore -storepass nexfile123 | grep -E "Alias name|SHA256:" | head -4
+
       - name: Build release APK
         env:
           NEXFILE_KEYSTORE: ${{ github.workspace }}/nexfile.keystore
           NEXFILE_STORE_PASSWORD: nexfile123
           NEXFILE_KEY_ALIAS: nexfile
           NEXFILE_KEY_PASSWORD: nexfile123
+          NEXFILE_VERSION_CODE: ${{ github.run_number }}
+          NEXFILE_VERSION_NAME: ${{ env.VERSION_NAME }}
         run: |
           for attempt in 1 2 3; do
             echo "Build attempt $attempt"
@@ -67,6 +78,12 @@ jobs:
             fi
             sleep 30
           done
+
+      - name: Verify APK is release signed
+        run: |
+          APK=app/build/outputs/apk/release/app-release.apk
+          BT=$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -1)
+          "${BT}/apksigner" verify --print-certs "$APK" | head -6
 
       - name: Prepare APK
         run: |
@@ -84,9 +101,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: latest
-          name: NexFile (latest build)
+          name: NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
           body: |
-            Automatic build of NexFile.
+            NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
             Commit: ${{ github.sha }}
+
+            Signed with the same release key as earlier builds, so this APK installs as an update over the old version.
           files: dist/NexFile.apk
           make_latest: "true"
