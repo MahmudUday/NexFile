@@ -14,6 +14,7 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.StorageAnalyzer
 import com.nexfile.app.ui.FilesViewModel
@@ -91,7 +93,8 @@ fun FilesTab(vm: FilesViewModel) {
                 SelectionTopBar(
                     count = state.selected.size,
                     onClose = { vm.clearSelection() },
-                    onSelectAll = { vm.selectAll() }
+                    onSelectAll = { vm.selectAll() },
+                    onInvert = { state.visibleItems.forEach { vm.toggleSelect(it.file) } }
                 )
             } else {
                 BrowserTopBar(
@@ -105,7 +108,25 @@ fun FilesTab(vm: FilesViewModel) {
                         vm.setSearchActive(true)
                         autoFocusSearch = true
                     },
-                    onDialog = { dialog = it }
+                    onDialog = { dialog = it },
+                    onSelectKind = { kind ->
+                        fun matches(item: com.nexfile.app.data.FileItem): Boolean {
+                            if (kind == "folders") return item.isDirectory
+                            if (item.isDirectory) return false
+                            val cat = FileRepository.categoryOf(item.name, false)
+                            return when (kind) {
+                                "images" -> cat == FileCategory.IMAGES
+                                "videos" -> cat == FileCategory.VIDEOS
+                                "audio" -> cat == FileCategory.AUDIO
+                                "documents" -> cat == FileCategory.DOCUMENTS
+                                else -> false
+                            }
+                        }
+                        val matches = state.visibleItems.filter(::matches)
+                        vm.clearSelection()
+                        matches.forEach { vm.toggleSelect(it.file) }
+                        if (matches.isEmpty()) vm.notify("Nothing of that type in this folder")
+                    }
                 )
             }
 
