@@ -53,6 +53,8 @@ fun File.toItem(): FileItem {
     )
 }
 
+enum class ViewerKind { IMAGE, VIDEO, AUDIO, PDF }
+
 object FileRepository {
 
     val root: File
@@ -68,7 +70,7 @@ object FileRepository {
         "kt", "kts", "java", "js", "ts", "tsx", "jsx", "html", "htm", "css", "json", "xml", "py",
         "c", "cpp", "h", "hpp", "sh", "gradle", "properties", "yml", "yaml", "toml", "sql", "rb", "go", "rs", "php", "dart", "swift"
     )
-    private val editableExt = codeExt + setOf("ini", "cfg", "conf", "srt", "vtt", "env", "gitignore", "bat", "txt", "md", "markdown", "csv", "log")
+    private val editableExt = codeExt + setOf("ini", "cfg", "conf", "srt", "vtt", "env", "gitignore", "bat")
 
     fun list(dir: File, showHidden: Boolean, sort: SortMode, ascending: Boolean): List<FileItem> {
         val children = try {
@@ -207,6 +209,18 @@ object FileRepository {
 
     fun isZip(file: File): Boolean {
         return file.extension.equals("zip", ignoreCase = true)
+    }
+
+    /** Which built-in viewer opens this file, or null to use another app. */
+    fun viewerKind(file: File): ViewerKind? {
+        val ext = file.extension.lowercase(Locale.US)
+        return when {
+            ext in imageExt -> ViewerKind.IMAGE
+            ext in videoExt -> ViewerKind.VIDEO
+            ext in audioExt -> ViewerKind.AUDIO
+            ext == "pdf" -> ViewerKind.PDF
+            else -> null
+        }
     }
 
     fun mimeType(file: File): String {
