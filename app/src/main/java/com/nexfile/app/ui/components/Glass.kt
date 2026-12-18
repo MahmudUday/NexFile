@@ -34,7 +34,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -50,66 +53,80 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Shared liquid-glass looks: soft frost, bright top edge, glass sheen, deep shadow. */
+/**
+ * iOS-style liquid glass: a thin dark tint under a faint white frost, a crisp
+ * specular rim on top, a soft diagonal gleam and a deep ambient shadow.
+ */
 object Glass {
-    // Frosted body: more opaque at the top, fading down like real glass catching light
+    // Dark under-glass tint (keeps white text readable on bright content)
+    val darkTint: Color = Color(0xFF060A12).copy(alpha = 0.42f)
+
+    // Frosted body: light catches the top edge and fades into clear glass at the bottom
     val fill: Brush = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.17f),
-        0.35f to Color.White.copy(alpha = 0.075f),
-        0.75f to Color.White.copy(alpha = 0.045f),
-        1f to Color.White.copy(alpha = 0.03f)
+        0f to Color.White.copy(alpha = 0.13f),
+        0.28f to Color.White.copy(alpha = 0.065f),
+        0.7f to Color.White.copy(alpha = 0.04f),
+        1f to Color.White.copy(alpha = 0.025f)
     )
 
-    // Rim light: bright specular edge on top, almost invisible at the bottom
+    // Rim light: bright specular line on top, hairline at the bottom
     val border: Brush = Brush.verticalGradient(
-        0f to Color.White.copy(alpha = 0.50f),
-        0.25f to Color.White.copy(alpha = 0.18f),
-        0.7f to Color.White.copy(alpha = 0.07f),
-        1f to Color.White.copy(alpha = 0.04f)
+        0f to Color.White.copy(alpha = 0.52f),
+        0.14f to Color.White.copy(alpha = 0.20f),
+        0.62f to Color.White.copy(alpha = 0.07f),
+        1f to Color.White.copy(alpha = 0.06f)
     )
 
     // Moving diagonal shine
     val sheen: Brush = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.16f), Color.White.copy(alpha = 0f))
+        listOf(Color.White.copy(alpha = 0f), Color.White.copy(alpha = 0.14f), Color.White.copy(alpha = 0f))
     )
 
     // Inner glass refraction line
     val innerEdge: Brush = Brush.verticalGradient(
-        listOf(Color.White.copy(alpha = 0.22f), Color.Transparent)
+        listOf(Color.White.copy(alpha = 0.24f), Color.Transparent)
+    )
+
+    // Bottom inner bounce light, the classic clear-glass look
+    val bottomEdge: Brush = Brush.verticalGradient(
+        listOf(Color.Transparent, Color.White.copy(alpha = 0.07f))
     )
 
     fun fillFor(tint: Color): Brush = Brush.verticalGradient(
-        0f to tint.copy(alpha = 0.34f),
-        0.3f to tint.copy(alpha = 0.14f),
-        0.7f to Color.White.copy(alpha = 0.06f),
+        0f to tint.copy(alpha = 0.30f),
+        0.30f to tint.copy(alpha = 0.12f),
+        0.70f to Color.White.copy(alpha = 0.05f),
         1f to Color.White.copy(alpha = 0.025f)
     )
 
     fun borderFor(tint: Color): Brush = Brush.verticalGradient(
         0f to Color.White.copy(alpha = 0.62f),
-        0.3f to tint.copy(alpha = 0.55f),
-        1f to tint.copy(alpha = 0.12f)
+        0.22f to tint.copy(alpha = 0.50f),
+        1f to tint.copy(alpha = 0.10f)
     )
 
     fun glow(tint: Color): Brush = Brush.radialGradient(
-        listOf(tint.copy(alpha = 0.38f), tint.copy(alpha = 0.12f), Color.Transparent)
+        listOf(tint.copy(alpha = 0.36f), tint.copy(alpha = 0.10f), Color.Transparent)
     )
 }
 
-/** Animated ambient background: drifting colour blobs under frosted glass, with a soft vignette. */
+/**
+ * Pure black canvas with a slow blue aurora, white light streaks and a soft vignette.
+ * Nothing sits behind the glass except blue and white light, so the cards read as clear glass.
+ */
 @Composable
 fun NexBackground(
     modifier: Modifier = Modifier,
-    glowA: Color = Color(0xFF2DD4BF),
-    glowB: Color = Color(0xFF3B82F6),
-    glowC: Color = Color(0xFF8B5CF6),
+    glowA: Color = Color(0xFF1668F0),
+    glowB: Color = Color(0xFF6FB4FF),
+    glowC: Color = Color(0xFF0B2C66),
     content: @Composable BoxScope.() -> Unit
 ) {
     val transition = rememberInfiniteTransition(label = "nexBg")
     val t by transition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(durationMillis = 24000, easing = LinearEasing)),
+        animationSpec = infiniteRepeatable(tween(durationMillis = 28000, easing = LinearEasing)),
         label = "nexBgT"
     )
     Box(modifier.fillMaxSize().background(NexColors.Bg)) {
@@ -121,7 +138,7 @@ fun NexBackground(
                 val radius = w * radiusF
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.4f), Color.Transparent),
+                        colors = listOf(color.copy(alpha = alpha), color.copy(alpha = alpha * 0.35f), Color.Transparent),
                         center = Offset(cx, cy),
                         radius = radius
                     ),
@@ -129,27 +146,28 @@ fun NexBackground(
                     center = Offset(cx, cy)
                 )
             }
-            // Aqua, sky, indigo, violet and rose blobs drifting slowly
-            blob(w * (0.10f + 0.15f * sin(a)), h * (0.10f + 0.06f * cos(a)), glowA, 0.26f, 0.85f)
-            blob(w * (0.92f + 0.10f * cos(a * 0.8f + 1f)), h * (0.24f + 0.10f * sin(a * 0.7f)), glowB, 0.32f, 0.95f)
-            blob(w * (0.50f + 0.22f * sin(a * 0.6f + 2f)), h * (0.86f + 0.06f * cos(a * 0.9f)), glowC, 0.26f, 1.05f)
-            blob(w * (0.82f + 0.12f * sin(a * 1.3f + 4f)), h * (0.60f + 0.08f * cos(a * 1.1f)), glowA, 0.12f, 0.70f)
-            blob(w * (0.20f + 0.10f * cos(a * 1.1f + 3f)), h * (0.70f + 0.08f * sin(a * 0.8f + 1f)), Color(0xFFF472B6), 0.14f, 0.72f)
-            // Slow diagonal light ray over everything
+            // Blue aurora: deep blue top-left, sky blue right, navy bottom
+            blob(w * (0.08f + 0.12f * sin(a)), h * (0.10f + 0.05f * cos(a)), glowA, 0.34f, 0.95f)
+            blob(w * (0.95f + 0.08f * cos(a * 0.8f + 1f)), h * (0.26f + 0.08f * sin(a * 0.7f)), glowB, 0.22f, 0.85f)
+            blob(w * (0.45f + 0.20f * sin(a * 0.6f + 2f)), h * (0.90f + 0.05f * cos(a * 0.9f)), glowC, 0.55f, 1.10f)
+            // Faint white light for the glass to catch
+            blob(w * (0.80f + 0.10f * sin(a * 1.2f + 4f)), h * (0.58f + 0.08f * cos(a * 1.0f)), Color.White, 0.07f, 0.65f)
+            blob(w * (0.18f + 0.08f * cos(a * 1.1f + 3f)), h * (0.62f + 0.08f * sin(a * 0.8f + 1f)), Color.White, 0.05f, 0.55f)
+            // Slow diagonal light streak
             val rayX = w * (-0.4f + 1.8f * ((t * 0.9f) % 1f))
             drawLine(
                 brush = Brush.linearGradient(
-                    listOf(Color.Transparent, Color.White.copy(alpha = 0.055f), Color.Transparent)
+                    listOf(Color.Transparent, Color.White.copy(alpha = 0.06f), Color.Transparent)
                 ),
                 start = Offset(rayX, 0f),
                 end = Offset(rayX + w * 0.45f, h),
-                strokeWidth = w * 0.35f,
+                strokeWidth = w * 0.32f,
                 cap = androidx.compose.ui.graphics.StrokeCap.Round
             )
-            // Soft vignette to add depth at the edges
+            // Vignette for depth at the edges
             drawRect(
                 brush = Brush.radialGradient(
-                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.42f)),
+                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.60f)),
                     center = Offset(w * 0.5f, h * 0.42f),
                     radius = w * 1.05f
                 )
@@ -159,7 +177,7 @@ fun NexBackground(
     }
 }
 
-/** Frosted glass card with specular sheen, inner rim light and press animation. */
+/** Frosted glass card: dark under-tint, white frost, top rim light, inner gleam and soft shadow. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassCard(
@@ -178,7 +196,7 @@ fun GlassCard(
         animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
         label = "glassPress"
     )
-    val glassRipple = ripple(color = Color.White.copy(alpha = 0.22f))
+    val glassRipple = ripple(color = Color.White.copy(alpha = 0.20f))
     val clickModifier: Modifier = when {
         onClick != null && onLongClick != null -> Modifier.combinedClickable(
             interactionSource = interaction,
@@ -199,28 +217,44 @@ fun GlassCard(
                 scaleX = scale
                 scaleY = scale
             }
+            .shadow(
+                elevation = 20.dp,
+                shape = shape,
+                clip = false,
+                ambientColor = Color.Black,
+                spotColor = Color.Black
+            )
             .clip(shape)
-            .background(Color.Black.copy(alpha = 0.10f))
+            .background(if (tint != Color.Transparent) Glass.darkTint.copy(alpha = 0.30f) else Glass.darkTint)
             .background(if (tint != Color.Transparent) Glass.fillFor(tint) else Glass.fill)
             .drawWithContent {
                 drawContent()
-                // Diagonal specular shine across the upper-left part of the glass
+                val corner = CornerRadius(26f, 26f)
+                // Diagonal specular gleam across the upper-left part of the glass
                 drawRect(
                     brush = Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.16f),
-                        0.28f to Color.White.copy(alpha = 0.04f),
-                        0.5f to Color.Transparent,
+                        0f to Color.White.copy(alpha = 0.15f),
+                        0.26f to Color.White.copy(alpha = 0.035f),
+                        0.48f to Color.Transparent,
                         1f to Color.Transparent,
                         start = Offset(0f, 0f),
-                        end = Offset(size.width * 0.9f, size.height * 0.9f)
+                        end = Offset(size.width * 0.85f, size.height * 0.95f)
                     )
                 )
-                // Inner rim highlight
+                // Top inner rim highlight
                 drawRoundRect(
                     brush = Glass.innerEdge,
                     topLeft = Offset(1.5f, 1.5f),
-                    size = androidx.compose.ui.geometry.Size(size.width - 3f, size.height - 3f),
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(26f, 26f),
+                    size = Size(size.width - 3f, size.height - 3f),
+                    cornerRadius = corner,
+                    style = Stroke(width = 1.5f)
+                )
+                // Bottom inner bounce light
+                drawRoundRect(
+                    brush = Glass.bottomEdge,
+                    topLeft = Offset(1.5f, 1.5f),
+                    size = Size(size.width - 3f, size.height - 3f),
+                    cornerRadius = corner,
                     style = Stroke(width = 1.5f)
                 )
             }
@@ -231,7 +265,7 @@ fun GlassCard(
     )
 }
 
-/** Round frosted glass button with bright top rim. */
+/** Round frosted glass button with a bright top rim and soft shadow. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlassIconButton(
@@ -259,14 +293,23 @@ fun GlassIconButton(
                 scaleY = scale
                 alpha = if (enabled) 1f else 0.4f
             }
+            .shadow(10.dp, CircleShape, clip = false, ambientColor = Color.Black, spotColor = Color.Black)
             .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.10f))
+            .background(Glass.darkTint)
             .background(Glass.fill)
+            .drawWithContent {
+                drawContent()
+                drawCircle(
+                    brush = Glass.innerEdge,
+                    radius = this.size.minDimension / 2f - 1.5f,
+                    style = Stroke(width = 1.5f)
+                )
+            }
             .border(1.dp, Glass.border, CircleShape)
             .clickable(
                 enabled = enabled,
                 interactionSource = interaction,
-                indication = ripple(color = Color.White.copy(alpha = 0.22f)),
+                indication = ripple(color = Color.White.copy(alpha = 0.20f)),
                 onClick = onClick
             ),
         contentAlignment = Alignment.Center
@@ -287,9 +330,9 @@ fun GlassPill(
     Row3(
         modifier = modifier
             .clip(shape)
-            .background(Color.Black.copy(alpha = 0.12f))
+            .background(Color.Black.copy(alpha = 0.30f))
             .background(tint.copy(alpha = 0.16f))
-            .border(1.dp, tint.copy(alpha = 0.42f), shape)
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.45f), tint.copy(alpha = 0.35f))), shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 11.dp, vertical = 5.dp)
     ) {
