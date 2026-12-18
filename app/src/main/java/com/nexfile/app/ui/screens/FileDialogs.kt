@@ -20,9 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.CreateNewFolder
@@ -38,6 +40,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,16 +51,22 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
+import com.nexfile.app.data.imageDimensions
 import com.nexfile.app.ui.components.Glass
-import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.NexTextField
 import com.nexfile.app.ui.components.TypeIcon
 import com.nexfile.app.ui.theme.NexColors
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.io.File
 
 sealed interface FileDialog {
@@ -282,6 +291,27 @@ fun CreateOption(icon: ImageVector, title: String, subtitle: String, onClick: ()
 
 @Composable
 fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)?) {
+    val clipboard = LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
+    var folderInfo by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
+    var imageInfo by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(item.file.absolutePath) {
+        if (item.isDirectory) {
+            val (bytes, count) = withContext(Dispatchers.IO) { FileRepository.folderStats(item.file) }
+            folderInfo = "${FileRepository.formatSize(bytes)} · $count file${if (count == 1) "" else "s"} inside"
+        } else if (FileRepository.categoryOf(item.file) == FileCategory.IMAGES) {
+            val dims = withContext(Dispatchers.IO) { imageDimensions(item.file) }
+            if (dims != null) imageInfo = "${dims.first} × ${dims.second} px"
+        }
+    }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1600)
+            copied = false
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = DialogBg,
@@ -294,17 +324,59 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)
             }
         },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
                 DetailRow("Name", item.name)
-                DetailRow("Location", item.file.parentFile?.absolutePath ?: "-")
+                Column(Modifier.padding(vertical = 5.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Location", color = NexColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                        Spacer(Modifier.width(8.dp))
+                        Row(
+                            Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(NexColors.Mint.copy(alpha = 0.14f))
+                                .clickable {
+                                    clipboard.setText(AnnotatedString(item.file.absolutePath))
+                                    copied = true
+                                }
+                                .padding(horizontal = 8.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                if (copied) Icons.Rounded.Check else Icons.Rounded.ContentCopy,
+                                contentDescription = "Copy path",
+                                tint = NexColors.Mint,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                if (copied) "Copied" else "Copy path",
+                                color = NexColors.Mint,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        item.file.parentFile?.absolutePath ?: "-",
+                        color = NexColors.TextPrimary,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                }
+                DetailRow("Full path", item.file.absolutePath)
                 if (item.isDirectory) {
                     DetailRow("Type", "Folder")
                     DetailRow("Items", if (item.childCount >= 0) item.childCount.toString() else "Unknown")
+                    DetailRow("Size", folderInfo ?: "Calculating…")
                 } else {
                     DetailRow("Size", FileRepository.formatSize(item.size))
                     DetailRow("Type", FileRepository.mimeType(item.file))
+                    if (imageInfo != null) DetailRow("Dimensions", imageInfo ?: "")
                 }
                 DetailRow("Modified", FileRepository.formatDate(item.lastModified))
+                DetailRow("Readable", if (item.file.canRead()) "Yes" else "No")
+                DetailRow("Writable", if (item.file.canWrite()) "Yes" else "No")
             }
         },
         confirmButton = {
