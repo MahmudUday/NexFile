@@ -1,9 +1,14 @@
 package com.nexfile.app.ui.components
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -27,18 +32,21 @@ import androidx.compose.material.icons.rounded.Movie
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -95,6 +103,7 @@ fun iconForCategory(category: FileCategory): ImageVector {
     }
 }
 
+/** Frosted glass icon badge for a file type. */
 @Composable
 fun TypeIcon(
     name: String,
@@ -104,11 +113,13 @@ fun TypeIcon(
     iconSize: Dp = 24.dp
 ) {
     val (icon, color) = visualFor(name, isDirectory)
+    val shape = RoundedCornerShape(boxSize * 0.34f)
     Box(
         modifier = modifier
             .size(boxSize)
-            .clip(RoundedCornerShape(14.dp))
-            .background(color.copy(alpha = 0.14f)),
+            .clip(shape)
+            .background(Brush.linearGradient(listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.08f), Color.White.copy(alpha = 0.04f))))
+            .border(1.dp, Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.40f), color.copy(alpha = 0.18f))), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(iconSize))
@@ -138,6 +149,7 @@ fun NexTextField(
         }
     }
     val action = { onImeAction?.invoke() }
+    val shape = RoundedCornerShape(16.dp)
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -151,10 +163,10 @@ fun NexTextField(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(NexColors.Surface2)
-                    .border(1.dp, NexColors.Outline, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                    .clip(shape)
+                    .background(Glass.fill)
+                    .border(1.dp, Glass.border, shape)
+                    .padding(horizontal = 13.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 if (leading != null) {
@@ -189,18 +201,48 @@ fun ChoiceChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = if (selected) NexColors.Mint.copy(alpha = 0.16f) else NexColors.Surface2,
-        border = BorderStroke(1.dp, if (selected) NexColors.Mint.copy(alpha = 0.9f) else NexColors.Outline),
-        modifier = modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick)
+    val shape = RoundedCornerShape(50)
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.93f else 1f,
+        animationSpec = spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessMedium),
+        label = "chipPress"
+    )
+    val bg by animateColorAsState(
+        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f),
+        label = "chipBg"
+    )
+    val border by animateColorAsState(
+        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.20f),
+        label = "chipBorder"
+    )
+    val textColor by animateColorAsState(
+        targetValue = if (selected) NexColors.Mint else NexColors.TextSecondary,
+        label = "chipText"
+    )
+    Box(
+        modifier = modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .clickable(
+                interactionSource = interaction,
+                indication = ripple(color = NexColors.Mint),
+                onClick = onClick
+            )
+            .padding(horizontal = 15.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
         Text(
             label,
-            color = if (selected) NexColors.Mint else NexColors.TextSecondary,
+            color = textColor,
             fontSize = 13.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
         )
     }
 }
