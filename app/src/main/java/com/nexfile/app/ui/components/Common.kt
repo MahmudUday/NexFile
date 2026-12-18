@@ -219,7 +219,7 @@ fun ChoiceChip(
         label = "chipBg"
     )
     val border by animateColorAsState(
-        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.20f),
+        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.20f),
         label = "chipBorder"
     )
     val textColor by animateColorAsState(
