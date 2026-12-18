@@ -1,10 +1,16 @@
 package com.nexfile.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,19 +34,29 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
+import com.nexfile.app.ui.components.Glass
 import com.nexfile.app.ui.components.TypeIcon
+import com.nexfile.app.ui.components.rememberThumbnail
 import com.nexfile.app.ui.theme.NexColors
 
 @Composable
@@ -48,21 +64,24 @@ fun FileList(
     items: List<FileItem>,
     selected: Set<String>,
     searchMode: Boolean,
+    compact: Boolean = false,
     onClick: (FileItem) -> Unit,
     onLongClick: (FileItem) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 9.dp)
     ) {
         items(items, key = { it.file.absolutePath }) { item ->
             FileRow(
                 item = item,
                 isSelected = item.file.absolutePath in selected,
                 showParentPath = searchMode,
+                compact = compact,
                 onClick = { onClick(item) },
-                onLongClick = { onLongClick(item) }
+                onLongClick = { onLongClick(item) },
+                modifier = Modifier.animateItem()
             )
         }
     }
@@ -73,42 +92,85 @@ fun FileList(
 fun FileGrid(
     items: List<FileItem>,
     selected: Set<String>,
+    showThumbnails: Boolean = true,
     onClick: (FileItem) -> Unit,
     onLongClick: (FileItem) -> Unit
 ) {
+    val thumbPx = with(LocalDensity.current) { 96.dp.roundToPx() }
     LazyVerticalGrid(
         columns = GridCells.Fixed(2),
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 108.dp),
+        contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 4.dp, bottom = 112.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         items(items, key = { it.file.absolutePath }) { item ->
             val isSelected = item.file.absolutePath in selected
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = if (isSelected) NexColors.Mint.copy(alpha = 0.10f) else NexColors.Surface.copy(alpha = 0.9f),
-                border = BorderStroke(
-                    1.dp,
-                    if (isSelected) NexColors.Mint.copy(alpha = 0.75f) else NexColors.Outline.copy(alpha = 0.55f)
-                ),
-                modifier = Modifier
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val scale by animateFloatAsState(
+                targetValue = if (pressed) 0.96f else 1f,
+                animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                label = "gridPress"
+            )
+            val shape = RoundedCornerShape(24.dp)
+            val borderBrush = if (isSelected) Glass.borderFor(NexColors.Mint) else Glass.border
+            Box(
+                Modifier
+                    .animateItem()
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                    }
+                    .clip(shape)
+                    .background(if (isSelected) Glass.fillFor(NexColors.Mint) else Glass.fill)
+                    .border(1.dp, borderBrush, shape)
                     .combinedClickable(
+                        interactionSource = interaction,
+                        indication = ripple(color = Color.White.copy(alpha = 0.22f)),
                         onClick = { onClick(item) },
                         onLongClick = { onLongClick(item) }
                     )
             ) {
-                Column(Modifier.padding(14.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp)
-                        Spacer(Modifier.weight(1f))
-                        if (isSelected) {
-                            Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = NexColors.Mint, modifier = Modifier.size(22.dp))
+                Column(Modifier.padding(12.dp)) {
+                    val isImage = !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.IMAGES && showThumbnails
+                    if (isImage) {
+                        val thumb = rememberThumbnail(item.file, thumbPx)
+                        val thumbShape = RoundedCornerShape(16.dp)
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(104.dp)
+                                .clip(thumbShape)
+                                .background(Color.White.copy(alpha = 0.06f))
+                                .border(1.dp, Glass.border, thumbShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (thumb != null) {
+                                Image(
+                                    bitmap = thumb.asImageBitmap(),
+                                    contentDescription = item.name,
+                                    contentScale = ContentScale.Crop,
+                                    modifier = Modifier.fillMaxSize()
+                                )
+                            } else {
+                                TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp)
+                            }
+                            if (isSelected) {
+                                Box(Modifier.fillMaxSize().background(NexColors.Mint.copy(alpha = 0.16f)))
+                            }
+                        }
+                    } else {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                            TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp)
+                            Spacer(Modifier.weight(1f))
+                            if (isSelected) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = NexColors.Mint, modifier = Modifier.size(22.dp))
+                            }
                         }
                     }
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(11.dp))
                     Text(
                         item.name,
                         color = NexColors.TextPrimary,
@@ -119,7 +181,11 @@ fun FileGrid(
                     )
                     Spacer(Modifier.height(3.dp))
                     Text(
-                        if (item.isDirectory) "Folder" else FileRepository.formatSize(item.size),
+                        if (item.isDirectory) {
+                            if (item.childCount >= 0) "${item.childCount} item${if (item.childCount == 1) "" else "s"}" else "Folder"
+                        } else {
+                            FileRepository.formatSize(item.size)
+                        },
                         color = NexColors.TextSecondary,
                         fontSize = 11.5.sp,
                         maxLines = 1
@@ -136,6 +202,7 @@ fun FileRow(
     item: FileItem,
     isSelected: Boolean,
     showParentPath: Boolean = false,
+    compact: Boolean = false,
     subtitleOverride: String? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -150,51 +217,98 @@ fun FileRow(
         item.isDirectory -> if (item.childCount >= 0) "${item.childCount} item${if (item.childCount == 1) "" else "s"}" else "Folder"
         else -> "${FileRepository.formatSize(item.size)} · ${FileRepository.formatDate(item.lastModified)}"
     }
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (pressed) 0.975f else 1f,
+        animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+        label = "rowPress"
+    )
+    val shape = RoundedCornerShape(22.dp)
+    val borderBrush = if (isSelected) Glass.borderFor(NexColors.Mint) else Glass.border
     val clickModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)
-    } else {
-        Modifier.clickable(onClick = onClick)
-    }
-    Surface(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).then(clickModifier),
-        shape = RoundedCornerShape(18.dp),
-        color = if (isSelected) NexColors.Mint.copy(alpha = 0.10f) else NexColors.Surface.copy(alpha = 0.9f),
-        border = BorderStroke(
-            1.dp,
-            if (isSelected) NexColors.Mint.copy(alpha = 0.75f) else NexColors.Outline.copy(alpha = 0.55f)
+        Modifier.combinedClickable(
+            interactionSource = interaction,
+            indication = ripple(color = Color.White.copy(alpha = 0.22f)),
+            onClick = onClick,
+            onLongClick = onLongClick
         )
+    } else {
+        Modifier.clickable(
+            interactionSource = interaction,
+            indication = ripple(color = Color.White.copy(alpha = 0.22f)),
+            onClick = onClick
+        )
+    }
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .clip(shape)
+            .background(if (isSelected) Glass.fillFor(NexColors.Mint) else Glass.fill)
+            .border(1.dp, borderBrush, shape)
+            .then(clickModifier)
     ) {
         Row(
-            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.padding(
+                start = 11.dp,
+                end = 12.dp,
+                top = if (compact) 7.dp else 10.dp,
+                bottom = if (compact) 7.dp else 10.dp
+            ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TypeIcon(item.name, item.isDirectory)
-            Spacer(Modifier.width(12.dp))
+            TypeIcon(
+                item.name,
+                item.isDirectory,
+                boxSize = if (compact) 38.dp else 46.dp,
+                iconSize = if (compact) 20.dp else 24.dp
+            )
+            Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     item.name,
                     color = NexColors.TextPrimary,
-                    fontSize = 14.5.sp,
+                    fontSize = if (compact) 13.5.sp else 14.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.height(2.dp))
-                Text(
-                    subtitle,
-                    color = NexColors.TextSecondary,
-                    fontSize = 11.5.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                if (!(compact && item.isDirectory)) {
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        subtitle,
+                        color = NexColors.TextSecondary,
+                        fontSize = 11.5.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
             Spacer(Modifier.width(8.dp))
             if (isSelected) {
-                Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = NexColors.Mint, modifier = Modifier.size(22.dp))
+                Box(
+                    Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(NexColors.Mint.copy(alpha = 0.18f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = NexColors.Mint, modifier = Modifier.size(20.dp))
+                }
             } else if (item.isDirectory) {
                 Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = NexColors.TextSecondary.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
             } else {
-                Box(Modifier.size(18.dp).clip(CircleShape).border(1.5.dp, NexColors.Outline, CircleShape))
+                Box(
+                    Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.04f))
+                        .border(1.5.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                )
             }
         }
     }
