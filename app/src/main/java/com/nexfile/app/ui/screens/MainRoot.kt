@@ -3,6 +3,7 @@ package com.nexfile.app.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -32,7 +33,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
@@ -52,10 +52,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.nexfile.app.data.StartTab
 import com.nexfile.app.ui.BrowserUiState
 import com.nexfile.app.ui.FilesViewModel
 import com.nexfile.app.ui.components.Glass
@@ -65,7 +65,7 @@ import java.io.File
 
 private data class RootView(val mode: Int, val file: File?)
 
-private data class TabItem(val label: String, val icon: ImageVector)
+private data class TabItem(val label: String, val icon: ImageVector, val tint: Color)
 
 @Composable
 fun NexFileRoot() {
@@ -106,9 +106,7 @@ fun NexFileRoot() {
 
 @Composable
 private fun MainTabs(vm: FilesViewModel, state: BrowserUiState) {
-    var tab by rememberSaveable {
-        mutableIntStateOf(if (state.startTab == StartTab.RECENTS) 1 else 0)
-    }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     Scaffold(
         containerColor = Color.Transparent,
         bottomBar = { NexBottomBar(selected = tab, onSelect = { tab = it }) }
@@ -125,28 +123,27 @@ private fun MainTabs(vm: FilesViewModel, state: BrowserUiState) {
             ) { t ->
                 when (t) {
                     0 -> FilesTab(vm)
-                    1 -> RecentsTab(vm)
-                    2 -> AnalyzerTab(vm)
-                    3 -> TrashTab()
-                    4 -> SettingsTab(vm)
+                    1 -> AnalyzerTab(vm)
+                    2 -> TrashTab()
+                    3 -> SettingsTab(vm)
                 }
             }
         }
     }
 }
 
+/** Floating liquid-glass navigation bar. Every icon stays visible; the active one sits on a glowing glass pill. */
 @Composable
 private fun NexBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val tabs = remember {
         listOf(
-            TabItem("Files", Icons.Rounded.Folder),
-            TabItem("Recents", Icons.Rounded.History),
-            TabItem("Analyze", Icons.Rounded.DonutLarge),
-            TabItem("Trash", Icons.Rounded.DeleteOutline),
-            TabItem("Settings", Icons.Rounded.Settings)
+            TabItem("Files", Icons.Rounded.Folder, NexColors.Mint),
+            TabItem("Analyze", Icons.Rounded.DonutLarge, NexColors.Sky),
+            TabItem("Trash", Icons.Rounded.DeleteOutline, NexColors.Rose),
+            TabItem("Settings", Icons.Rounded.Settings, NexColors.Lavender)
         )
     }
-    val barShape = RoundedCornerShape(30.dp)
+    val barShape = RoundedCornerShape(32.dp)
     Box(
         Modifier
             .fillMaxWidth()
@@ -157,63 +154,92 @@ private fun NexBottomBar(selected: Int, onSelect: (Int) -> Unit) {
             Modifier
                 .fillMaxWidth()
                 .clip(barShape)
-                .background(Color.White.copy(alpha = 0.045f))
+                .background(Color.Black.copy(alpha = 0.22f))
                 .background(Glass.fill)
                 .border(1.dp, Glass.border, barShape)
-                .padding(horizontal = 5.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
+                .padding(horizontal = 6.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             tabs.forEachIndexed { index, item ->
                 val isSelected = index == selected
                 val tint by animateColorAsState(
-                    targetValue = if (isSelected) NexColors.Mint else NexColors.TextSecondary,
+                    targetValue = if (isSelected) item.tint else NexColors.TextSecondary.copy(alpha = 0.92f),
                     animationSpec = tween(220),
                     label = "navTint"
                 )
                 val iconScale by animateFloatAsState(
-                    targetValue = if (isSelected) 1.16f else 1f,
+                    targetValue = if (isSelected) 1.12f else 1f,
                     animationSpec = spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow),
                     label = "navScale"
                 )
                 val pillAlpha by animateFloatAsState(
                     targetValue = if (isSelected) 1f else 0f,
-                    animationSpec = tween(260),
-                    label = "navPill"
+                    animationSpec = tween(240),
+                    label = "navPillAlpha"
+                )
+                val lift by animateDpAsState(
+                    targetValue = if (isSelected) (-1).dp else 0.dp,
+                    animationSpec = spring(dampingRatio = 0.6f, stiffness = Spring.StiffnessMediumLow),
+                    label = "navLift"
                 )
                 Column(
                     Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(20.dp))
+                        .clip(RoundedCornerShape(22.dp))
                         .clickable(
                             interactionSource = remember { MutableInteractionSource() },
-                            indication = ripple(color = NexColors.Mint),
+                            indication = ripple(color = item.tint.copy(alpha = 0.5f)),
                             onClick = { onSelect(index) }
                         )
-                        .padding(vertical = 5.dp),
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Icon layer: always drawn; the glowing pill behind it fades in only when selected.
                     Box(
                         Modifier
-                            .graphicsLayer { alpha = pillAlpha }
-                            .clip(RoundedCornerShape(50))
-                            .background(NexColors.accentGradientSoft)
-                            .border(1.dp, NexColors.Mint.copy(alpha = 0.30f), RoundedCornerShape(50))
-                            .padding(horizontal = 15.dp, vertical = 5.dp)
+                            .graphicsLayer { translationY = lift.toPx() }
+                            .size(width = 56.dp, height = 32.dp),
+                        contentAlignment = Alignment.Center
                     ) {
+                        Box(
+                            Modifier
+                                .matchParentSize()
+                                .graphicsLayer { alpha = pillAlpha }
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.Black.copy(alpha = 0.10f))
+                                .background(item.tint.copy(alpha = 0.22f))
+                                .background(Glass.fillFor(item.tint))
+                                .border(1.dp, item.tint.copy(alpha = 0.55f), RoundedCornerShape(50))
+                        )
+                        Box(
+                            Modifier
+                                .size(4.dp)
+                                .graphicsLayer { alpha = pillAlpha }
+                                .clip(RoundedCornerShape(50))
+                                .background(item.tint)
+                                .align(Alignment.TopCenter)
+                        )
                         Icon(
-                            item.icon,
+                            imageVector = item.icon,
                             contentDescription = item.label,
-                            tint = if (pillAlpha > 0.5f) NexColors.Mint else NexColors.TextSecondary,
-                            modifier = Modifier.size(21.dp).graphicsLayer { scaleX = iconScale; scaleY = iconScale }
+                            tint = tint,
+                            modifier = Modifier
+                                .size(22.dp)
+                                .graphicsLayer {
+                                    scaleX = iconScale
+                                    scaleY = iconScale
+                                }
                         )
                     }
-                    Spacer(Modifier.height(3.dp))
+                    Spacer(Modifier.height(2.dp))
                     Text(
-                        item.label,
+                        text = item.label,
                         color = tint,
                         fontSize = 10.sp,
-                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
+                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Clip
                     )
                 }
             }
