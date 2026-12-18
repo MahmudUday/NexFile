@@ -194,7 +194,7 @@ class LanShareServer(private val root: File) {
             .append(" · ${children.size} item${if (children.size == 1) "" else "s"}</small>")
         if (relClean.isNotEmpty()) {
             val parent = File(relClean).parent?.replace('\\', '/') ?: ""
-            html.append("<a href='/').append(token).append("/").append(escape(parent)).append("'>⬆ Up</a>")
+            html.append("<a href='/'").append(token).append("/").append(escape(parent)).append("'>⬆ Up</a>")
         }
         for (child in children) {
             val childRel = (if (relClean.isEmpty()) child.name else "$relClean/${child.name}").replace("\\", "/")
