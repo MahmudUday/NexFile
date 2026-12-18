@@ -1,6 +1,10 @@
 package com.nexfile.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -8,6 +12,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -42,14 +47,15 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -64,6 +70,9 @@ import com.nexfile.app.data.SortMode
 import com.nexfile.app.ui.BrowserUiState
 import com.nexfile.app.ui.ClipboardData
 import com.nexfile.app.ui.FilesViewModel
+import com.nexfile.app.ui.components.Glass
+import com.nexfile.app.ui.components.GlassCard
+import com.nexfile.app.ui.components.GlassIconButton
 import com.nexfile.app.ui.components.GradientProgress
 import com.nexfile.app.ui.components.NexTextField
 import com.nexfile.app.ui.theme.NexColors
@@ -83,37 +92,65 @@ fun BrowserTopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 18.dp, end = 4.dp, top = 10.dp, bottom = 2.dp),
+            .padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        val logoShape = RoundedCornerShape(13.dp)
         Box(
             Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(NexColors.accentGradient),
+                .size(38.dp)
+                .clip(logoShape)
+                .background(NexColors.accentGradient)
+                .border(1.dp, Color.White.copy(alpha = 0.45f), logoShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
+            Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
         }
         Spacer(Modifier.width(10.dp))
+        val transition = rememberInfiniteTransition(label = "brand")
+        val shift by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(5000, easing = LinearEasing)),
+            label = "brandShift"
+        )
         Text(
             "NexFile",
             style = TextStyle(
-                fontSize = 21.sp,
+                fontSize = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
-                brush = NexColors.textGradient,
+                brush = Brush.linearGradient(
+                    colors = listOf(Color(0xFFA7F3E9), Color(0xFF93C5FD), Color(0xFFC4B5FD), Color(0xFFA7F3E9)),
+                    start = Offset((shift - 0.3f) * 500f, 0f),
+                    end = Offset((shift + 0.7f) * 500f, 120f)
+                ),
                 letterSpacing = 0.3.sp
             )
         )
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = onSearch) {
-            Icon(Icons.Rounded.Search, contentDescription = "Search", tint = NexColors.TextSecondary)
-        }
+        GlassIconButton(
+            icon = Icons.Rounded.Search,
+            contentDescription = "Search",
+            onClick = onSearch,
+            tint = NexColors.TextSecondary,
+            size = 40.dp,
+            iconSize = 20.dp
+        )
+        Spacer(Modifier.width(8.dp))
         Box {
-            IconButton(onClick = { onSortMenuChange(true) }) {
-                Icon(Icons.Rounded.Sort, contentDescription = "Sort and view", tint = NexColors.TextSecondary)
-            }
-            DropdownMenu(expanded = sortMenu, onDismissRequest = { onSortMenuChange(false) }) {
+            GlassIconButton(
+                icon = Icons.Rounded.Sort,
+                contentDescription = "Sort and view",
+                onClick = { onSortMenuChange(true) },
+                tint = NexColors.TextSecondary,
+                size = 40.dp,
+                iconSize = 20.dp
+            )
+            DropdownMenu(
+                expanded = sortMenu,
+                onDismissRequest = { onSortMenuChange(false) },
+                containerColor = NexColors.Surface2
+            ) {
                 Text(
                     "SORT BY",
                     color = NexColors.TextSecondary,
@@ -184,11 +221,21 @@ fun BrowserTopBar(
                 )
             }
         }
+        Spacer(Modifier.width(8.dp))
         Box {
-            IconButton(onClick = { onMoreMenuChange(true) }) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = "More options", tint = NexColors.TextSecondary)
-            }
-            DropdownMenu(expanded = moreMenu, onDismissRequest = { onMoreMenuChange(false) }) {
+            GlassIconButton(
+                icon = Icons.Rounded.MoreVert,
+                contentDescription = "More options",
+                onClick = { onMoreMenuChange(true) },
+                tint = NexColors.TextSecondary,
+                size = 40.dp,
+                iconSize = 20.dp
+            )
+            DropdownMenu(
+                expanded = moreMenu,
+                onDismissRequest = { onMoreMenuChange(false) },
+                containerColor = NexColors.Surface2
+            ) {
                 DropdownMenuItem(
                     text = { Text("Select all", color = NexColors.TextPrimary) },
                     leadingIcon = { Icon(Icons.Rounded.SelectAll, contentDescription = null, tint = NexColors.TextSecondary) },
@@ -233,13 +280,18 @@ fun SelectionTopBar(count: Int, onClose: () -> Unit, onSelectAll: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(start = 6.dp, end = 12.dp, top = 10.dp, bottom = 2.dp),
+            .padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        IconButton(onClick = onClose) {
-            Icon(Icons.Rounded.Close, contentDescription = "Clear selection", tint = NexColors.TextPrimary)
-        }
-        Spacer(Modifier.width(2.dp))
+        GlassIconButton(
+            icon = Icons.Rounded.Close,
+            contentDescription = "Clear selection",
+            onClick = onClose,
+            tint = NexColors.TextPrimary,
+            size = 40.dp,
+            iconSize = 20.dp
+        )
+        Spacer(Modifier.width(12.dp))
         Text("$count selected", color = NexColors.TextPrimary, fontSize = 19.sp, fontWeight = FontWeight.Bold)
         Spacer(Modifier.weight(1f))
         TextButton(onClick = onSelectAll) {
@@ -256,7 +308,7 @@ fun SearchBar(
     onClose: () -> Unit
 ) {
     Row(
-        Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         NexTextField(
@@ -280,23 +332,30 @@ fun SearchBar(
                 }
             }
         )
-        IconButton(onClick = onClose) {
-            Icon(Icons.Rounded.Close, contentDescription = "Close search", tint = NexColors.TextSecondary)
-        }
+        Spacer(Modifier.width(8.dp))
+        GlassIconButton(
+            icon = Icons.Rounded.Close,
+            contentDescription = "Close search",
+            onClick = onClose,
+            tint = NexColors.TextSecondary,
+            size = 40.dp,
+            iconSize = 20.dp
+        )
     }
 }
 
 @Composable
 fun StorageCard(used: Long, total: Long, onQuick: (String) -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF152A3E), Color(0xFF171B3B))))
-                .border(1.dp, NexColors.Outline.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
-                .padding(16.dp)
-        ) {
+    val fraction = if (total > 0) used.toFloat() / total.toFloat() else 0f
+    GlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(28.dp),
+        tint = NexColors.Indigo,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Column(Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Internal storage", color = NexColors.TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -309,14 +368,16 @@ fun StorageCard(used: Long, total: Long, onQuick: (String) -> Unit) {
                 }
                 Text(
                     if (total > 0) "${used * 100 / total}%" else "0%",
-                    style = TextStyle(fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, brush = NexColors.textGradient)
+                    style = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.ExtraBold, brush = NexColors.textGradient)
                 )
             }
             Spacer(Modifier.height(12.dp))
-            GradientProgress(fraction = if (total > 0) used.toFloat() / total.toFloat() else 0f)
-            Spacer(Modifier.height(12.dp))
+            GradientProgress(fraction = fraction)
+            Spacer(Modifier.height(13.dp))
             Row(
-                Modifier.horizontalScroll(rememberScrollState()),
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 QuickChip("Download", Icons.Rounded.Download) { onQuick("Download") }
@@ -331,30 +392,36 @@ fun StorageCard(used: Long, total: Long, onQuick: (String) -> Unit) {
 
 @Composable
 fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = NexColors.Surface.copy(alpha = 0.7f),
-        border = BorderStroke(1.dp, NexColors.Outline),
-        modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onClick)
+    val shape = RoundedCornerShape(50)
+    Row(
+        Modifier
+            .clip(shape)
+            .background(Glass.fill)
+            .border(1.dp, Glass.border, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(icon, contentDescription = null, tint = NexColors.Mint, modifier = Modifier.size(15.dp))
-            Spacer(Modifier.width(6.dp))
-            Text(label, color = NexColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
+        Icon(icon, contentDescription = null, tint = NexColors.Mint, modifier = Modifier.size(15.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = NexColors.TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
     }
 }
 
 @Composable
 fun Breadcrumbs(crumbs: List<Pair<File, String>>, onCrumb: (File) -> Unit) {
+    val scroll = rememberScrollState()
+    LaunchedEffect(crumbs.size) {
+        try {
+            scroll.animateScrollTo(scroll.maxValue)
+        } catch (_: Exception) {
+        }
+    }
     Row(
         Modifier
             .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp, vertical = 8.dp),
+            .horizontalScroll(scroll)
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         crumbs.forEachIndexed { index, (dir, label) ->
@@ -375,6 +442,7 @@ fun Breadcrumbs(crumbs: List<Pair<File, String>>, onCrumb: (File) -> Unit) {
                     modifier = Modifier.size(16.dp)
                 )
             }
+            val shape = RoundedCornerShape(50)
             Text(
                 text = label,
                 color = if (isLast) NexColors.Mint else NexColors.TextSecondary,
@@ -382,9 +450,15 @@ fun Breadcrumbs(crumbs: List<Pair<File, String>>, onCrumb: (File) -> Unit) {
                 fontWeight = if (isLast) FontWeight.Bold else FontWeight.Medium,
                 maxLines = 1,
                 modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(shape)
+                    .then(
+                        if (isLast) Modifier
+                            .background(NexColors.Mint.copy(alpha = 0.14f))
+                            .border(1.dp, NexColors.Mint.copy(alpha = 0.35f), shape)
+                        else Modifier
+                    )
                     .clickable(enabled = !isLast) { onCrumb(dir) }
-                    .padding(horizontal = 4.dp, vertical = 3.dp)
+                    .padding(horizontal = if (isLast) 9.dp else 5.dp, vertical = 4.dp)
             )
         }
     }
@@ -392,14 +466,13 @@ fun Breadcrumbs(crumbs: List<Pair<File, String>>, onCrumb: (File) -> Unit) {
 
 @Composable
 fun ClipboardBar(clip: ClipboardData, onPaste: () -> Unit, onClear: () -> Unit) {
-    Surface(
-        color = NexColors.Surface2,
-        shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, NexColors.Indigo.copy(alpha = 0.5f)),
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp)
+    GlassCard(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 2.dp),
+        shape = RoundedCornerShape(20.dp),
+        tint = NexColors.Violet
     ) {
         Row(
-            Modifier.padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(Icons.Rounded.ContentPaste, contentDescription = null, tint = NexColors.Violet, modifier = Modifier.size(18.dp))
@@ -416,9 +489,15 @@ fun ClipboardBar(clip: ClipboardData, onPaste: () -> Unit, onClear: () -> Unit) 
             TextButton(onClick = onPaste) {
                 Text("Paste here", color = NexColors.Mint, fontWeight = FontWeight.Bold, fontSize = 13.sp)
             }
-            IconButton(onClick = onClear, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Rounded.Close, contentDescription = "Clear clipboard", tint = NexColors.TextSecondary, modifier = Modifier.size(18.dp))
-            }
+            GlassIconButton(
+                icon = Icons.Rounded.Close,
+                contentDescription = "Clear clipboard",
+                onClick = onClear,
+                tint = NexColors.TextSecondary,
+                size = 34.dp,
+                iconSize = 16.dp
+            )
+            Spacer(Modifier.width(6.dp))
         }
     }
 }
