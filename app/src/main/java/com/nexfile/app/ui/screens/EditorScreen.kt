@@ -123,7 +123,7 @@ fun EditorScreen(file: File, onClose: () -> Unit, onRename: (String) -> Unit) {
         if (dirty) showDiscard = true else onClose()
     }
 
-    Surface(color = NexColors.Bg, modifier = Modifier.fillMaxSize()) {
+    Box(modifier = Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize()) {
             Column(
                 Modifier
