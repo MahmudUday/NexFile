@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -33,7 +35,7 @@ import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.MoreVert
@@ -43,6 +45,7 @@ import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Sort
+import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -59,12 +62,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.nexfile.app.R
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.SortMode
 import com.nexfile.app.ui.BrowserUiState
@@ -100,11 +105,15 @@ fun BrowserTopBar(
             Modifier
                 .size(38.dp)
                 .clip(logoShape)
-                .background(NexColors.accentGradient)
-                .border(1.dp, Color.White.copy(alpha = 0.45f), logoShape),
+                .background(Color.Black.copy(alpha = 0.15f))
+                .border(1.dp, Glass.border, logoShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(21.dp))
+            Image(
+                painter = painterResource(R.mipmap.ic_launcher),
+                contentDescription = "NexFile",
+                modifier = Modifier.fillMaxSize()
+            )
         }
         Spacer(Modifier.width(10.dp))
         val transition = rememberInfiniteTransition(label = "brand")
@@ -133,6 +142,15 @@ fun BrowserTopBar(
             contentDescription = "Search",
             onClick = onSearch,
             tint = NexColors.TextSecondary,
+            size = 40.dp,
+            iconSize = 20.dp
+        )
+        Spacer(Modifier.width(8.dp))
+        GlassIconButton(
+            icon = if (state.grid) Icons.Rounded.ViewAgenda else Icons.Rounded.GridView,
+            contentDescription = if (state.grid) "List view" else "Grid view",
+            onClick = { vm.setGrid(!state.grid) },
+            tint = if (state.grid) NexColors.Mint else NexColors.TextSecondary,
             size = 40.dp,
             iconSize = 20.dp
         )
@@ -396,6 +414,7 @@ fun QuickChip(label: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         Modifier
             .clip(shape)
+            .background(Color.Black.copy(alpha = 0.10f))
             .background(Glass.fill)
             .border(1.dp, Glass.border, shape)
             .clickable(onClick = onClick)
