@@ -126,7 +126,8 @@ fun FileGrid(
                 label = "gridPress"
             )
             val shape = RoundedCornerShape(24.dp)
-            val accent = if (item.isDirectory) NexColors.Mint else colorForCategory(FileRepository.categoryOf(item.name, false))
+            val category = if (item.isDirectory) FileCategory.OTHER else FileRepository.categoryOf(item.file)
+            val accent = if (item.isDirectory) NexColors.Mint else colorForCategory(category)
             val borderBrush = if (isSelected) Glass.borderFor(NexColors.Mint) else Glass.borderFor(accent.copy(alpha = 0.50f))
             Box(
                 Modifier
@@ -147,7 +148,7 @@ fun FileGrid(
                     )
             ) {
                 Column(Modifier.padding(12.dp)) {
-                    val isImage = !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.IMAGES && showThumbnails
+                    val isImage = !item.isDirectory && category == FileCategory.IMAGES && showThumbnails
                     if (isImage) {
                         val thumb = rememberThumbnail(item.file, thumbPx)
                         val thumbShape = RoundedCornerShape(16.dp)
@@ -168,7 +169,7 @@ fun FileGrid(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp)
+                                TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp, file = item.file)
                             }
                         }
                     } else {
@@ -178,7 +179,8 @@ fun FileGrid(
                                 item.isDirectory,
                                 boxSize = 52.dp,
                                 iconSize = 28.dp,
-                                tintOverride = if (item.isDirectory) folderColors[item.file.absolutePath] else null
+                                tintOverride = if (item.isDirectory) folderColors[item.file.absolutePath] else null,
+                                file = item.file
                             )
                             Spacer(Modifier.weight(1f))
                             if (item.file.absolutePath in favorites) {
@@ -289,7 +291,7 @@ fun FileRow(
             verticalAlignment = Alignment.CenterVertically
         ) {
             val boxSize = if (compact) 38.dp else 46.dp
-            val isImage = !item.isDirectory && thumbnails && FileRepository.categoryOf(item.name, false) == FileCategory.IMAGES
+            val isImage = !item.isDirectory && thumbnails && FileRepository.categoryOf(item.file) == FileCategory.IMAGES
             if (isImage) {
                 val px = with(LocalDensity.current) { boxSize.roundToPx() }
                 val thumb = rememberThumbnail(item.file, px)
@@ -310,7 +312,7 @@ fun FileRow(
                             modifier = Modifier.fillMaxSize()
                         )
                     } else {
-                        TypeIcon(item.name, item.isDirectory, boxSize = boxSize, iconSize = if (compact) 20.dp else 24.dp)
+                        TypeIcon(item.name, item.isDirectory, boxSize = boxSize, iconSize = if (compact) 20.dp else 24.dp, file = item.file)
                     }
                 }
             } else {
@@ -319,7 +321,8 @@ fun FileRow(
                     item.isDirectory,
                     boxSize = boxSize,
                     iconSize = if (compact) 20.dp else 24.dp,
-                    tintOverride = folderTint
+                    tintOverride = folderTint,
+                    file = item.file
                 )
             }
             Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
