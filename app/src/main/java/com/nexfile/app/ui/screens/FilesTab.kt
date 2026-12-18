@@ -15,6 +15,7 @@ import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -41,11 +43,13 @@ import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -54,7 +58,9 @@ import androidx.compose.ui.unit.sp
 import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.StorageAnalyzer
+import com.nexfile.app.data.ToolStore
 import com.nexfile.app.ui.FilesViewModel
+import com.nexfile.app.ui.components.ChoiceChip
 import com.nexfile.app.ui.components.EmptyState
 import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.MessagePill
@@ -70,6 +76,31 @@ fun FilesTab(vm: FilesViewModel) {
     var moreMenu by remember { mutableStateOf(false) }
     var autoFocusSearch by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
+    val store = remember { ToolStore(context) }
+    var storeVersion by remember { mutableIntStateOf(0) }
+    val favorites = remember(storeVersion) { store.favorites }
+    val tags = remember(storeVersion) { store.allTags() }
+    val folderColors = remember(storeVersion) {
+        store.folderColors.mapNotNull { (k, v) -> folderTintFor(v)?.let { k to it } }.toMap()
+    }
+    var searchKind by remember { mutableStateOf("all") }
+    var largeOnly by remember { mutableStateOf(false) }
+    val filteredResults = remember(state.searchResults, searchKind, largeOnly) {
+        state.searchResults.filter { item ->
+            val category = if (item.isDirectory) null else FileRepository.categoryOf(item.name, false)
+            val kindOk = when (searchKind) {
+                "folders" -> item.isDirectory
+                "images" -> category == FileCategory.IMAGES
+                "videos" -> category == FileCategory.VIDEOS
+                "audio" -> category == FileCategory.AUDIO
+                "documents" -> category == FileCategory.DOCUMENTS
+                "archives" -> category == FileCategory.ARCHIVES
+                "apk" -> category == FileCategory.APKS
+                else -> true
+            }
+            kindOk && (!largeOnly || item.isDirectory || item.size >= 10L * 1024 * 1024)
+        }
+    }
 
     val selectedItems = remember(state.visibleItems, state.selected) {
         state.visibleItems.filter { it.file.absolutePath in state.selected }
@@ -110,22 +141,28 @@ fun FilesTab(vm: FilesViewModel) {
                     },
                     onDialog = { dialog = it },
                     onSelectKind = { kind ->
-                        fun matches(item: com.nexfile.app.data.FileItem): Boolean {
-                            if (kind == "folders") return item.isDirectory
-                            if (item.isDirectory) return false
-                            val cat = FileRepository.categoryOf(item.name, false)
-                            return when (kind) {
-                                "images" -> cat == FileCategory.IMAGES
-                                "videos" -> cat == FileCategory.VIDEOS
-                                "audio" -> cat == FileCategory.AUDIO
-                                "documents" -> cat == FileCategory.DOCUMENTS
+                        vm.clearSelection()
+                        state.visibleItems.filter { item ->
+                            when (kind) {
+                                "folders" -> item.isDirectory
+                                "images" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.IMAGES
+                                "videos" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.VIDEOS
+                                "audio" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.AUDIO
+                                "documents" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.DOCUMENTS
                                 else -> false
                             }
-                        }
-                        val matches = state.visibleItems.filter(::matches)
-                        vm.clearSelection()
-                        matches.forEach { vm.toggleSelect(it.file) }
-                        if (matches.isEmpty()) vm.notify("Nothing of that type in this folder")
+                        }.forEach { vm.toggleSelect(it.file) }
+                        if (state.visibleItems.none { item ->
+                                when (kind) {
+                                    "folders" -> item.isDirectory
+                                    "images" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.IMAGES
+                                    "videos" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.VIDEOS
+                                    "audio" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.AUDIO
+                                    "documents" -> !item.isDirectory && FileRepository.categoryOf(item.name, false) == FileCategory.DOCUMENTS
+                                    else -> false
+                                }
+                            }
+                        ) vm.notify("Nothing of that type in this folder")
                     }
                 )
             }
@@ -144,6 +181,30 @@ fun FilesTab(vm: FilesViewModel) {
                         autoFocusSearch = false
                     }
                 )
+            }
+
+            if (state.searchActive) {
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 14.dp, vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf(
+                        "all" to "All",
+                        "folders" to "Folders",
+                        "images" to "Images",
+                        "videos" to "Videos",
+                        "audio" to "Audio",
+                        "documents" to "Docs",
+                        "archives" to "Archives",
+                        "apk" to "APK"
+                    ).forEach { (key, label) ->
+                        ChoiceChip(label = label, selected = searchKind == key) { searchKind = key }
+                    }
+                    ChoiceChip(label = "> 10 MB", selected = largeOnly) { largeOnly = !largeOnly }
+                }
             }
 
             if (!state.searchActive) {
@@ -173,19 +234,22 @@ fun FilesTab(vm: FilesViewModel) {
 
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when {
-                    searching && state.searching && state.searchResults.isEmpty() -> CenterSpinner("Searching…")
-                    searching && !state.searching && state.searchResults.isEmpty() ->
+                    searching && state.searching && filteredResults.isEmpty() -> CenterSpinner("Searching…")
+                    searching && !state.searching && filteredResults.isEmpty() ->
                         EmptyState(
                             icon = Icons.Rounded.Search,
                             title = "No results",
-                            subtitle = "Nothing matched \"${state.searchQuery.trim()}\". Try a different name."
+                            subtitle = if (searchKind != "all" || largeOnly) "Nothing matched \"${state.searchQuery.trim()}\" with these filters." else "Nothing matched \"${state.searchQuery.trim()}\". Try a different name."
                         )
                     searching -> FileList(
-                        items = state.searchResults,
+                        items = filteredResults,
                         selected = state.selected,
                         searchMode = true,
                         compact = state.compact,
                         thumbnails = state.thumbnails,
+                        favorites = favorites,
+                        tags = tags,
+                        folderColors = folderColors,
                         onClick = { vm.openItem(it) },
                         onLongClick = { vm.toggleSelect(it.file) }
                     )
@@ -199,6 +263,8 @@ fun FilesTab(vm: FilesViewModel) {
                         items = state.items,
                         selected = state.selected,
                         showThumbnails = state.thumbnails,
+                        favorites = favorites,
+                        folderColors = folderColors,
                         onClick = { vm.openItem(it) },
                         onLongClick = { vm.toggleSelect(it.file) }
                     )
@@ -208,6 +274,9 @@ fun FilesTab(vm: FilesViewModel) {
                         searchMode = false,
                         compact = state.compact,
                         thumbnails = state.thumbnails,
+                        favorites = favorites,
+                        tags = tags,
+                        folderColors = folderColors,
                         onClick = { vm.openItem(it) },
                         onLongClick = { vm.toggleSelect(it.file) }
                     )
@@ -236,7 +305,18 @@ fun FilesTab(vm: FilesViewModel) {
                         }
                         vm.clearSelection()
                     },
-                    onInfo = { selectedItems.firstOrNull()?.let { dialog = FileDialog.Details(it) } }
+                    onInfo = { selectedItems.firstOrNull()?.let { dialog = FileDialog.Details(it) } },
+                    onFavorite = {
+                        val paths = state.selected
+                        if (paths.isNotEmpty()) {
+                            val current = store.favorites.toMutableSet()
+                            val allFav = paths.all { it in current }
+                            if (allFav) current.removeAll(paths) else current.addAll(paths)
+                            store.setFavorites(current)
+                            storeVersion++
+                            vm.notify(if (allFav) "Removed from favorites" else "Added to favorites")
+                        }
+                    }
                 )
             }
         }
@@ -322,7 +402,8 @@ fun FilesTab(vm: FilesViewModel) {
                     dialog = null
                     vm.extract(d.item.file)
                 }
-            } else null
+            } else null,
+            onChanged = { storeVersion++ }
         )
         null -> Unit
     }
@@ -366,6 +447,15 @@ private fun CenterSpinner(label: String) {
         Spacer(Modifier.height(12.dp))
         Text(label, color = NexColors.TextSecondary, fontSize = 13.sp)
     }
+}
+
+private fun folderTintFor(key: String): Color? = when (key) {
+    "blue" -> NexColors.Blue
+    "sky" -> NexColors.Sky
+    "indigo" -> NexColors.Indigo
+    "lavender" -> NexColors.Lavender
+    "white" -> Color.White
+    else -> null
 }
 
 @Suppress("unused")
