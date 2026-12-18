@@ -5,10 +5,12 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
+import com.nexfile.app.data.OpenAsKind
 import com.nexfile.app.data.Prefs
 import com.nexfile.app.data.SortMode
 import com.nexfile.app.data.TrashManager
 import com.nexfile.app.data.UpdateManager
+import com.nexfile.app.data.ViewerKind
 import com.nexfile.app.data.ZipManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -150,12 +152,38 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(editorFile = file) }
             return
         }
-        if (FileRepository.viewerKind(file) != null) {
-            _state.update { it.copy(viewerFile = file) }
+        if (FileRepository.isApk(file)) {
+            FileRepository.installApk(getApplication(), file)?.let { toast(it) }
             return
         }
-        val error = FileRepository.openFile(getApplication(), file)
-        if (error != null) toast(error)
+        if (FileRepository.viewerKind(file) != null) {
+            _state.update { it.copy(viewerFile = file, viewerForcedKind = null) }
+            return
+        }
+        // Unknown file type: let the user choose how to open it.
+        _state.update { it.copy(openAsFile = file) }
+    }
+
+    fun askOpenAs(file: File) {
+        _state.update { it.copy(openAsFile = file) }
+    }
+
+    fun dismissOpenAs() {
+        _state.update { it.copy(openAsFile = null) }
+    }
+
+    /** Opens a file with the type the user picked in the "Open as" dialog. */
+    fun openAs(file: File, kind: OpenAsKind) {
+        _state.update { it.copy(openAsFile = null) }
+        when (kind) {
+            OpenAsKind.TEXT -> _state.update { it.copy(editorFile = file) }
+            OpenAsKind.IMAGE -> _state.update { it.copy(viewerFile = file, viewerForcedKind = ViewerKind.IMAGE) }
+            OpenAsKind.AUDIO -> _state.update { it.copy(viewerFile = file, viewerForcedKind = ViewerKind.AUDIO) }
+            OpenAsKind.VIDEO -> _state.update { it.copy(viewerFile = file, viewerForcedKind = ViewerKind.VIDEO) }
+            OpenAsKind.PDF -> _state.update { it.copy(viewerFile = file, viewerForcedKind = ViewerKind.PDF) }
+            OpenAsKind.APK -> FileRepository.installApk(getApplication(), file)?.let { toast(it) }
+            OpenAsKind.OTHER -> FileRepository.openWithOtherApp(getApplication(), file)?.let { toast(it) }
+        }
     }
 
     fun closeEditor() {
@@ -164,7 +192,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun closeViewer() {
-        _state.update { it.copy(viewerFile = null) }
+        _state.update { it.copy(viewerFile = null, viewerForcedKind = null) }
         refresh()
     }
 

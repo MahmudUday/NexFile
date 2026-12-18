@@ -49,7 +49,8 @@ fun ViewerScreen(
     file: File,
     keepScreenOn: Boolean,
     autoPlayNext: Boolean,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    forcedKind: ViewerKind? = null
 ) {
     val context = LocalContext.current
     val view = LocalView.current
@@ -61,11 +62,11 @@ fun ViewerScreen(
     BackHandler(onBack = onClose)
 
     var current by remember(file.absolutePath) { mutableStateOf(file) }
-    val kind = remember(current.absolutePath) { FileRepository.viewerKind(current) }
+    val kind = forcedKind ?: remember(current.absolutePath) { FileRepository.viewerKind(current) }
 
     // Images and videos in the same folder can be flipped through with the side arrows.
-    val siblings = remember(file.absolutePath, kind) {
-        if (kind == ViewerKind.IMAGE || kind == ViewerKind.VIDEO) {
+    val siblings = remember(file.absolutePath, kind, forcedKind) {
+        if (forcedKind == null && (kind == ViewerKind.IMAGE || kind == ViewerKind.VIDEO)) {
             try {
                 val list = file.parentFile?.listFiles()
                     ?.filter { it.isFile && FileRepository.viewerKind(it) == kind }
