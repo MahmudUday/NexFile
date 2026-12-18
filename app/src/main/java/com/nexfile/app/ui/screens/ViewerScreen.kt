@@ -1,7 +1,6 @@
 package com.nexfile.app.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,15 +16,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
@@ -35,12 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.ViewerKind
+import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.GlassIconButton
 import com.nexfile.app.ui.components.NexButton
 import com.nexfile.app.ui.theme.NexColors
 import java.io.File
 
-/** Built-in viewer for images, videos, music and PDF files. */
+/** Built-in media viewer for images, videos, music and PDF files. */
 @Composable
 fun ViewerScreen(
     file: File,
@@ -57,13 +60,38 @@ fun ViewerScreen(
     }
     BackHandler(onBack = onClose)
 
-    val kind = remember(file.absolutePath) { FileRepository.viewerKind(file) }
-    val subtitle = when (kind) {
+    var current by remember(file.absolutePath) { mutableStateOf(file) }
+    val kind = remember(current.absolutePath) { FileRepository.viewerKind(current) }
+
+    // Images and videos in the same folder can be flipped through with the side arrows.
+    val siblings = remember(file.absolutePath, kind) {
+        if (kind == ViewerKind.IMAGE || kind == ViewerKind.VIDEO) {
+            try {
+                val list = file.parentFile?.listFiles()
+                    ?.filter { it.isFile && FileRepository.viewerKind(it) == kind }
+                    ?.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.name })
+                    ?: emptyList()
+                if (list.size > 1) list else emptyList()
+            } catch (_: Exception) {
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+    }
+    val index = siblings.indexOfFirst { it.absolutePath == current.absolutePath }
+
+    val kindLabel = when (kind) {
         ViewerKind.IMAGE -> "Image"
         ViewerKind.VIDEO -> "Video"
         ViewerKind.AUDIO -> "Music"
         ViewerKind.PDF -> "PDF document"
         null -> "File"
+    }
+    val subtitle = buildString {
+        append(kindLabel)
+        if (siblings.isNotEmpty() && index >= 0) append(" · ${index + 1} of ${siblings.size}")
+        if (!current.isDirectory) append(" · ${FileRepository.formatSize(current.length())}")
     }
 
     Column(
@@ -86,26 +114,26 @@ fun ViewerScreen(
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    file.name,
+                    current.name,
                     color = NexColors.TextPrimary,
                     fontSize = 15.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(subtitle, color = NexColors.TextSecondary, fontSize = 11.5.sp)
+                Text(subtitle, color = NexColors.TextSecondary, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             GlassIconButton(
                 icon = Icons.Rounded.Share,
                 contentDescription = "Share",
-                onClick = { FileRepository.shareFile(context, file) },
+                onClick = { FileRepository.shareFile(context, current) },
                 tint = NexColors.TextSecondary
             )
             Spacer(Modifier.width(8.dp))
             GlassIconButton(
                 icon = Icons.AutoMirrored.Rounded.OpenInNew,
                 contentDescription = "Open with another app",
-                onClick = { FileRepository.openFile(context, file) },
+                onClick = { FileRepository.openFile(context, current) },
                 tint = NexColors.TextSecondary
             )
         }
@@ -117,11 +145,32 @@ fun ViewerScreen(
                 .padding(horizontal = 10.dp)
         ) {
             when (kind) {
-                ViewerKind.IMAGE -> ImageViewer(file)
-                ViewerKind.VIDEO -> VideoViewer(file)
-                ViewerKind.AUDIO -> AudioViewer(file, autoPlayNext)
-                ViewerKind.PDF -> PdfViewer(file)
-                null -> ViewerFallback("This file type has no built-in viewer.", file)
+                ViewerKind.IMAGE -> ImageViewer(current)
+                ViewerKind.VIDEO -> VideoViewer(current)
+                ViewerKind.AUDIO -> AudioViewer(current, autoPlayNext)
+                ViewerKind.PDF -> PdfViewer(current)
+                null -> ViewerFallback("This file type has no built-in viewer.", current)
+            }
+
+            if (siblings.isNotEmpty() && index >= 0) {
+                GlassIconButton(
+                    icon = Icons.Rounded.ChevronLeft,
+                    contentDescription = "Previous",
+                    onClick = { if (index > 0) current = siblings[index - 1] },
+                    enabled = index > 0,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    size = 44.dp,
+                    iconSize = 26.dp
+                )
+                GlassIconButton(
+                    icon = Icons.Rounded.ChevronRight,
+                    contentDescription = "Next",
+                    onClick = { if (index < siblings.lastIndex) current = siblings[index + 1] },
+                    enabled = index < siblings.lastIndex,
+                    modifier = Modifier.align(Alignment.CenterEnd),
+                    size = 44.dp,
+                    iconSize = 26.dp
+                )
             }
         }
     }
@@ -136,15 +185,14 @@ fun ViewerFallback(message: String, file: File) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center
     ) {
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(22.dp))
-                .background(Brush.verticalGradient(listOf(NexColors.Surface2, NexColors.Surface)))
-                .padding(horizontal = 20.dp, vertical = 14.dp)
+        GlassCard(
+            shape = RoundedCornerShape(22.dp),
+            tint = NexColors.Amber,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp, vertical = 14.dp)
         ) {
             Text(
                 message,
-                color = NexColors.TextSecondary,
+                color = NexColors.TextPrimary,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 lineHeight = 20.sp
