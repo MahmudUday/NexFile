@@ -56,6 +56,7 @@ import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.ui.components.Glass
 import com.nexfile.app.ui.components.TypeIcon
+import com.nexfile.app.ui.components.colorForCategory
 import com.nexfile.app.ui.components.rememberThumbnail
 import com.nexfile.app.ui.theme.NexColors
 
@@ -65,6 +66,7 @@ fun FileList(
     selected: Set<String>,
     searchMode: Boolean,
     compact: Boolean = false,
+    thumbnails: Boolean = false,
     onClick: (FileItem) -> Unit,
     onLongClick: (FileItem) -> Unit
 ) {
@@ -79,6 +81,7 @@ fun FileList(
                 isSelected = item.file.absolutePath in selected,
                 showParentPath = searchMode,
                 compact = compact,
+                thumbnails = thumbnails,
                 onClick = { onClick(item) },
                 onLongClick = { onLongClick(item) },
                 modifier = Modifier.animateItem()
@@ -114,7 +117,8 @@ fun FileGrid(
                 label = "gridPress"
             )
             val shape = RoundedCornerShape(24.dp)
-            val borderBrush = if (isSelected) Glass.borderFor(NexColors.Mint) else Glass.border
+            val accent = if (item.isDirectory) NexColors.Mint else colorForCategory(FileRepository.categoryOf(item.name, false))
+            val borderBrush = if (isSelected) Glass.borderFor(NexColors.Mint) else Glass.borderFor(accent.copy(alpha = 0.50f))
             Box(
                 Modifier
                     .animateItem()
@@ -124,7 +128,7 @@ fun FileGrid(
                         scaleY = scale
                     }
                     .clip(shape)
-                    .background(if (isSelected) Glass.fillFor(NexColors.Mint) else Glass.fill)
+                    .background(if (isSelected) Glass.fillFor(NexColors.Mint) else Glass.fillFor(accent.copy(alpha = 0.40f)))
                     .border(1.dp, borderBrush, shape)
                     .combinedClickable(
                         interactionSource = interaction,
@@ -156,9 +160,6 @@ fun FileGrid(
                                 )
                             } else {
                                 TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp)
-                            }
-                            if (isSelected) {
-                                Box(Modifier.fillMaxSize().background(NexColors.Mint.copy(alpha = 0.16f)))
                             }
                         }
                     } else {
@@ -203,6 +204,7 @@ fun FileRow(
     isSelected: Boolean,
     showParentPath: Boolean = false,
     compact: Boolean = false,
+    thumbnails: Boolean = false,
     subtitleOverride: String? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
@@ -225,7 +227,10 @@ fun FileRow(
         label = "rowPress"
     )
     val shape = RoundedCornerShape(22.dp)
-    val borderBrush = if (isSelected) Glass.borderFor(NexColors.Mint) else Glass.border
+    val borderBrush = when {
+        isSelected -> Glass.borderFor(NexColors.Mint)
+        else -> Glass.border
+    }
     val clickModifier = if (onLongClick != null) {
         Modifier.combinedClickable(
             interactionSource = interaction,
@@ -261,12 +266,39 @@ fun FileRow(
             ),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TypeIcon(
-                item.name,
-                item.isDirectory,
-                boxSize = if (compact) 38.dp else 46.dp,
-                iconSize = if (compact) 20.dp else 24.dp
-            )
+            val boxSize = if (compact) 38.dp else 46.dp
+            val isImage = !item.isDirectory && thumbnails && FileRepository.categoryOf(item.name, false) == FileCategory.IMAGES
+            if (isImage) {
+                val px = with(LocalDensity.current) { boxSize.roundToPx() }
+                val thumb = rememberThumbnail(item.file, px)
+                val thumbShape = RoundedCornerShape(boxSize * 0.34f)
+                Box(
+                    Modifier
+                        .size(boxSize)
+                        .clip(thumbShape)
+                        .background(Color.White.copy(alpha = 0.06f))
+                        .border(1.dp, Glass.borderFor(NexColors.Pink), thumbShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (thumb != null) {
+                        Image(
+                            bitmap = thumb.asImageBitmap(),
+                            contentDescription = item.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        TypeIcon(item.name, item.isDirectory, boxSize = boxSize, iconSize = if (compact) 20.dp else 24.dp)
+                    }
+                }
+            } else {
+                TypeIcon(
+                    item.name,
+                    item.isDirectory,
+                    boxSize = boxSize,
+                    iconSize = if (compact) 20.dp else 24.dp
+                )
+            }
             Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
