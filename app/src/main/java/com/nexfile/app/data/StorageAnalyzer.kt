@@ -21,6 +21,14 @@ data class FolderUsage(
     val totalBytes: Long
 )
 
+/** A junk / cache folder found on the device. */
+data class CacheGroup(
+    val folder: File,
+    val label: String,
+    val bytes: Long,
+    val fileCount: Int
+)
+
 data class StorageReport(
     val categories: List<CategoryUsage>,
     val topFiles: List<FileItem>,
@@ -32,7 +40,7 @@ data class StorageReport(
 object StorageAnalyzer {
 
     private const val MAX_FILES = 150_000
-    private const val TOP_FILES = 20
+    private const val TOP_FILES = 60
     private const val TOP_FOLDERS = 8
 
     fun summary(): StorageSummary {
@@ -112,5 +120,77 @@ object StorageAnalyzer {
             totalBytes = totalBytes,
             totalFiles = scanned
         )
+    }
+
+    private fun folderUsage(folder: File, maxFiles: Int = 30_000): Pair<Long, Int> {
+        var bytes = 0L
+        var files = 0
+        try {
+            folder.walkTopDown().maxDepth(20).forEach {
+                if (files >= maxFiles) return@forEach
+                if (it.isFile) {
+                    bytes += it.length()
+                    files++
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return bytes to files
+    }
+
+    /**
+     * Finds app cache / junk folders on shared storage:
+     * Android/data/<app>/cache, code_cache, files/cache and hidden .thumbnails / .cache folders.
+     */
+    fun scanCaches(root: File, cancelled: () -> Boolean): List<CacheGroup> {
+        val groups = ArrayList<CacheGroup>()
+
+        fun add(folder: File, label: String) {
+            if (cancelled()) return
+            if (!folder.exists() || !folder.isDirectory) return
+            val (bytes, count) = folderUsage(folder)
+            if (bytes > 0 && count > 0) {
+                groups.add(CacheGroup(folder = folder, label = label, bytes = bytes, fileCount = count))
+            }
+        }
+
+        // App caches inside Android/data
+        val dataDir = File(root, "Android/data")
+        try {
+            dataDir.listFiles()?.forEach { pkg ->
+                if (cancelled()) return groups
+                if (!pkg.isDirectory) return@forEach
+                val name = pkg.name
+                add(File(pkg, "cache"), "$name · cache")
+                add(File(pkg, "code_cache"), "$name · code cache")
+                add(File(File(pkg, "files"), "cache"), "$name · files cache")
+            }
+        } catch (_: Exception) {
+        }
+
+        // Thumbnail and hidden caches
+        add(File(root, "DCIM/.thumbnails"), "Gallery thumbnails")
+        add(File(root, "Pictures/.thumbnails"), "Picture thumbnails")
+        add(File(root, "Android/.cache"), "Android cache")
+        add(File(root, ".cache"), "Hidden cache")
+        add(File(root, ".thumbnails"), "Hidden thumbnails")
+
+        return groups.sortedByDescending { it.bytes }
+    }
+
+    /** Deletes the contents of the given cache folders (the folders themselves are kept). Returns bytes freed. */
+    fun clearCaches(groups: List<CacheGroup>): Long {
+        var freed = 0L
+        for (group in groups) {
+            try {
+                val children = group.folder.listFiles() ?: continue
+                for (child in children) {
+                    val size = if (child.isDirectory) FileRepository.totalSize(child) else child.length()
+                    if (FileRepository.deleteRecursive(child)) freed += size
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return freed
     }
 }
