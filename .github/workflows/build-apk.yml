@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.4.0"
+  VERSION_NAME: "1.5.0"
 
 jobs:
   build:
@@ -85,17 +85,23 @@ jobs:
           BT=$(ls -d "${ANDROID_HOME}/build-tools/"* | sort -V | tail -1)
           "${BT}/apksigner" verify --print-certs "$APK" | head -6
 
-      - name: Prepare APK
+      - name: Prepare APK and version.json
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/NexFile.apk
+          python3 -c 'import json, os; d = {"name": "NexFile " + os.environ["VERSION_NAME"] + " (build " + os.environ["BUILD_NUMBER"] + ")", "version": os.environ["VERSION_NAME"], "build": int(os.environ["BUILD_NUMBER"]), "apk": "https://github.com/MahmudUday/NexFile/releases/download/latest/NexFile.apk", "notes": "In-app update check fixed: reads version.json from the release, so the GitHub API 403 error is gone. Includes all 1.4.0 features."}; json.dump(d, open("dist/version.json", "w"))'
+          cat dist/version.json
           ls -lh dist
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: NexFile-APK
-          path: dist/NexFile.apk
+          path: |
+            dist/NexFile.apk
+            dist/version.json
 
       - name: Publish APK to GitHub Releases
         uses: softprops/action-gh-release@v2
@@ -105,6 +111,11 @@ jobs:
           body: |
             NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
             Commit: ${{ github.sha }}
+
+            What's new in 1.5.0:
+            - In-app update check no longer fails with 403: it reads version.json from the release instead of the rate-limited GitHub API
+            - Still works if the GitHub API is blocked
+            - Includes all 1.4.0 features: APK install, content-based file type detection, Open as dialog
 
             What's new in 1.4.0:
             - Tap an APK to install it directly; "Install APK" also in APK manager and Open as dialog
@@ -129,5 +140,7 @@ jobs:
             - Search filters by type and size, backup and restore with checksum, home screen storage widget
 
             Signed with the same release key as earlier builds, so this APK installs as an update over the old version.
-          files: dist/NexFile.apk
+          files: |
+            dist/NexFile.apk
+            dist/version.json
           make_latest: "true"
