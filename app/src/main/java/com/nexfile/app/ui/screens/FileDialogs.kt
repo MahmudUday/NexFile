@@ -3,6 +3,7 @@ package com.nexfile.app.ui.screens
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -24,8 +25,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Archive
-import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.NoteAdd
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -58,8 +60,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileItem
-import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.imageDimensions
+import com.nexfile.app.data.FileRepository
+import com.nexfile.app.data.ToolStore
+import com.nexfile.app.ui.components.ChoiceChip
 import com.nexfile.app.ui.components.Glass
 import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.NexTextField
@@ -91,7 +95,8 @@ fun SelectionActionBar(
     onZip: () -> Unit,
     onExtract: () -> Unit,
     onShare: () -> Unit,
-    onInfo: () -> Unit
+    onInfo: () -> Unit,
+    onFavorite: () -> Unit
 ) {
     val single = selectedCount == 1 && selectedItems.size == 1
     val onlyItem = selectedItems.firstOrNull()
@@ -111,6 +116,7 @@ fun SelectionActionBar(
             if (single && onlyItem != null) {
                 ActionItem(Icons.Rounded.DriveFileRenameOutline, "Rename", onRename)
             }
+            ActionItem(Icons.Rounded.Star, "Favorite", onFavorite)
             ActionItem(Icons.Rounded.ContentCopy, "Copy", onCopy)
             ActionItem(Icons.Rounded.ContentCut, "Cut", onCut)
             ActionItem(Icons.Rounded.DeleteOutline, "Delete", onDelete, tint = NexColors.Red)
@@ -268,7 +274,6 @@ fun CreateOption(icon: ImageVector, title: String, subtitle: String, onClick: ()
         Modifier
             .fillMaxWidth()
             .clip(shape)
-            .background(Glass.darkTint)
             .background(Glass.fill)
             .clickable(onClick = onClick)
             .padding(12.dp),
@@ -292,11 +297,18 @@ fun CreateOption(icon: ImageVector, title: String, subtitle: String, onClick: ()
 }
 
 @Composable
-fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)?) {
+fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)?, onChanged: () -> Unit = {}) {
     val clipboard = LocalClipboardManager.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { ToolStore(context) }
+    val path = item.file.absolutePath
     var copied by remember { mutableStateOf(false) }
-    var folderInfo by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
-    var imageInfo by remember(item.file.absolutePath) { mutableStateOf<String?>(null) }
+    var folderInfo by remember(path) { mutableStateOf<String?>(null) }
+    var imageInfo by remember(path) { mutableStateOf<String?>(null) }
+    var favorite by remember(path) { mutableStateOf(path in store.favorites) }
+    var tagList by remember(path) { mutableStateOf(store.tagsFor(path)) }
+    var newTag by remember { mutableStateOf("") }
+    var folderColor by remember(path) { mutableStateOf(store.folderColors[path].orEmpty()) }
 
     LaunchedEffect(item.file.absolutePath) {
         if (item.isDirectory) {
@@ -379,6 +391,82 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)
                 DetailRow("Modified", FileRepository.formatDate(item.lastModified))
                 DetailRow("Readable", if (item.file.canRead()) "Yes" else "No")
                 DetailRow("Writable", if (item.file.canWrite()) "Yes" else "No")
+
+                Spacer(Modifier.height(10.dp))
+                Text("ORGANIZE", color = NexColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Spacer(Modifier.height(6.dp))
+                ChoiceChip(
+                    label = if (favorite) "★ Favorite" else "☆ Add to favorites",
+                    selected = favorite,
+                    onClick = {
+                        favorite = store.toggleFavorite(path)
+                        onChanged()
+                    }
+                )
+                if (tagList.isNotEmpty()) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        tagList.forEach { tag ->
+                            ChoiceChip(
+                                label = "$tag ✕",
+                                selected = true,
+                                onClick = {
+                                    tagList = tagList - tag
+                                    store.setTags(path, tagList)
+                                    onChanged()
+                                }
+                            )
+                        }
+                    }
+                }
+                Spacer(Modifier.height(6.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    NexTextField(
+                        value = newTag,
+                        onValueChange = { newTag = it },
+                        placeholder = "Add a tag",
+                        modifier = Modifier.weight(1f),
+                        onImeAction = {
+                            if (newTag.isNotBlank()) {
+                                tagList = (tagList + newTag.trim()).distinct().take(8)
+                                store.setTags(path, tagList)
+                                newTag = ""
+                                onChanged()
+                            }
+                        }
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(onClick = {
+                        if (newTag.isNotBlank()) {
+                            tagList = (tagList + newTag.trim()).distinct().take(8)
+                            store.setTags(path, tagList)
+                            newTag = ""
+                            onChanged()
+                        }
+                    }) {
+                        Text("Add", color = NexColors.Mint, fontWeight = FontWeight.Bold)
+                    }
+                }
+                if (item.isDirectory) {
+                    Spacer(Modifier.height(8.dp))
+                    Text("Folder color", color = NexColors.TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+                    Spacer(Modifier.height(4.dp))
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf("blue" to "Blue", "sky" to "Sky", "indigo" to "Indigo", "lavender" to "Lavender", "white" to "White").forEach { (key, label) ->
+                            ChoiceChip(label = label, selected = folderColor == key) {
+                                folderColor = if (folderColor == key) "" else key
+                                store.setFolderColor(path, folderColor.ifEmpty { null })
+                                onChanged()
+                            }
+                        }
+                    }
+                }
             }
         },
         confirmButton = {
