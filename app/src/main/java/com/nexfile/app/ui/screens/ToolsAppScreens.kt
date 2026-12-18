@@ -46,6 +46,8 @@ import com.nexfile.app.ui.components.ChoiceChip
 import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.NexTextField
 import com.nexfile.app.ui.components.OperationOverlay
+import com.nexfile.app.ui.components.ToolHeader
+import com.nexfile.app.ui.components.ToolScreenFrame
 import com.nexfile.app.ui.theme.NexColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -249,6 +251,17 @@ fun ApkManagerScreen(onBack: () -> Unit) {
                             modifier = Modifier.fillMaxWidth(),
                             tint = NexColors.Sky
                         )
+                        apkFile?.let { apk ->
+                            ToolButton(
+                                text = "Install APK",
+                                onClick = {
+                                    val err = FileRepository.installApk(context, apk)
+                                    if (err != null) apkError = err else apkError = null
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                tint = NexColors.Mint
+                            )
+                        }
                         if (inspecting) ToolNote("Reading package…")
                         apkError?.let { ToolNote(it, NexColors.Amber) }
                         val details = apkDetails
@@ -388,6 +401,7 @@ fun QrShareScreen(onBack: () -> Unit) {
         title = "QR & Wi-Fi share",
         subtitle = "Others can scan the QR code and download over your local Wi-Fi. Nothing goes to the internet.",
         onBack = { stop(); onBack() },
+        onClose = null,
         trailing = { ToolButton(text = "Folder", onClick = { stop(); picking = true }, tint = NexColors.Sky) }
     ) {
         ToolCard(tint = NexColors.Blue.copy(alpha = 0.35f)) {
