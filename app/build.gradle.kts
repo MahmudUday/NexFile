@@ -7,6 +7,9 @@ plugins {
 val keystorePath = System.getenv("NEXFILE_KEYSTORE")
 val hasReleaseKeystore = keystorePath != null && file(keystorePath).exists()
 
+val appVersionCode = (System.getenv("NEXFILE_VERSION_CODE") ?: "2").toIntOrNull() ?: 2
+val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.1.0"
+
 android {
     namespace = "com.nexfile.app"
     compileSdk = 35
@@ -15,8 +18,8 @@ android {
         applicationId = "com.nexfile.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = appVersionCode
+        versionName = appVersionName
     }
 
     signingConfigs {
@@ -53,6 +56,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 
     packaging {
