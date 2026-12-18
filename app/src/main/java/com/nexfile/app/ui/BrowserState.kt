@@ -3,7 +3,6 @@ package com.nexfile.app.ui
 import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.SortMode
-import com.nexfile.app.data.StartTab
 import java.io.File
 
 data class Snack(val text: String, val id: Long)
@@ -31,9 +30,10 @@ data class BrowserUiState(
     val confirmDelete: Boolean = false,
     val compact: Boolean = false,
     val thumbnails: Boolean = true,
+    val listThumbnails: Boolean = true,
     val keepScreenOn: Boolean = true,
     val autoPlayNext: Boolean = true,
-    val startTab: StartTab = StartTab.FILES
+    val autoUpdateCheck: Boolean = true
 ) {
     val atRoot: Boolean
         get() = currentDir.absolutePath == FileRepository.root.absolutePath

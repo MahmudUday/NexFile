@@ -2,8 +2,6 @@ package com.nexfile.app.data
 
 import android.content.Context
 
-enum class StartTab(val label: String) { FILES("Files"), RECENTS("Recents") }
-
 class Prefs(context: Context) {
 
     private val sp = context.applicationContext.getSharedPreferences("nexfile_prefs", Context.MODE_PRIVATE)
@@ -54,6 +52,12 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("thumbnails", value).apply()
         }
 
+    var listThumbnails: Boolean
+        get() = sp.getBoolean("list_thumbnails", true)
+        set(value) {
+            sp.edit().putBoolean("list_thumbnails", value).apply()
+        }
+
     var keepScreenOn: Boolean
         get() = sp.getBoolean("keep_screen_on", true)
         set(value) {
@@ -66,14 +70,16 @@ class Prefs(context: Context) {
             sp.edit().putBoolean("auto_play_next", value).apply()
         }
 
-    var startTab: StartTab
-        get() = try {
-            StartTab.valueOf(sp.getString("start_tab", StartTab.FILES.name) ?: StartTab.FILES.name)
-        } catch (_: Exception) {
-            StartTab.FILES
-        }
+    var autoUpdateCheck: Boolean
+        get() = sp.getBoolean("auto_update_check", true)
         set(value) {
-            sp.edit().putString("start_tab", value.name).apply()
+            sp.edit().putBoolean("auto_update_check", value).apply()
+        }
+
+    var notifiedBuild: Int
+        get() = sp.getInt("notified_build", 0)
+        set(value) {
+            sp.edit().putInt("notified_build", value).apply()
         }
 
     fun reset() {

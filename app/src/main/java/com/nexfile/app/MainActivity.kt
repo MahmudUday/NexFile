@@ -22,6 +22,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
+import com.nexfile.app.data.Prefs
+import com.nexfile.app.data.UpdateManager
 import com.nexfile.app.ui.screens.NexFileRoot
 import com.nexfile.app.ui.screens.PermissionScreen
 import com.nexfile.app.ui.theme.NexColors
@@ -43,6 +45,8 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         )
         applyHighestRefreshRate()
+        UpdateManager.ensureChannel(this)
+        UpdateManager.schedule(this, Prefs(this).autoUpdateCheck)
         granted = hasAccess(this)
         setContent {
             NexFileTheme {
