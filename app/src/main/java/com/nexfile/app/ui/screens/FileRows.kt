@@ -3,7 +3,6 @@ package com.nexfile.app.ui.screens
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -33,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.ripple
@@ -59,6 +59,7 @@ import com.nexfile.app.ui.components.TypeIcon
 import com.nexfile.app.ui.components.colorForCategory
 import com.nexfile.app.ui.components.rememberThumbnail
 import com.nexfile.app.ui.theme.NexColors
+import androidx.compose.foundation.ExperimentalFoundationApi
 
 @Composable
 fun FileList(
@@ -67,6 +68,9 @@ fun FileList(
     searchMode: Boolean,
     compact: Boolean = false,
     thumbnails: Boolean = false,
+    favorites: Set<String> = emptySet(),
+    tags: Map<String, List<String>> = emptyMap(),
+    folderColors: Map<String, Color> = emptyMap(),
     onClick: (FileItem) -> Unit,
     onLongClick: (FileItem) -> Unit
 ) {
@@ -82,6 +86,9 @@ fun FileList(
                 showParentPath = searchMode,
                 compact = compact,
                 thumbnails = thumbnails,
+                favorite = item.file.absolutePath in favorites,
+                tags = tags[item.file.absolutePath] ?: emptyList(),
+                folderTint = if (item.isDirectory) folderColors[item.file.absolutePath] else null,
                 onClick = { onClick(item) },
                 onLongClick = { onLongClick(item) },
                 modifier = Modifier.animateItem()
@@ -96,6 +103,8 @@ fun FileGrid(
     items: List<FileItem>,
     selected: Set<String>,
     showThumbnails: Boolean = true,
+    favorites: Set<String> = emptySet(),
+    folderColors: Map<String, Color> = emptyMap(),
     onClick: (FileItem) -> Unit,
     onLongClick: (FileItem) -> Unit
 ) {
@@ -164,8 +173,17 @@ fun FileGrid(
                         }
                     } else {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                            TypeIcon(item.name, item.isDirectory, boxSize = 52.dp, iconSize = 28.dp)
+                            TypeIcon(
+                                item.name,
+                                item.isDirectory,
+                                boxSize = 52.dp,
+                                iconSize = 28.dp,
+                                tintOverride = if (item.isDirectory) folderColors[item.file.absolutePath] else null
+                            )
                             Spacer(Modifier.weight(1f))
+                            if (item.file.absolutePath in favorites) {
+                                Icon(Icons.Rounded.Star, contentDescription = "Favorite", tint = NexColors.Amber, modifier = Modifier.size(18.dp))
+                            }
                             if (isSelected) {
                                 Icon(Icons.Rounded.CheckCircle, contentDescription = "Selected", tint = NexColors.Mint, modifier = Modifier.size(22.dp))
                             }
@@ -206,6 +224,9 @@ fun FileRow(
     compact: Boolean = false,
     thumbnails: Boolean = false,
     subtitleOverride: String? = null,
+    favorite: Boolean = false,
+    tags: List<String> = emptyList(),
+    folderTint: Color? = null,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
@@ -213,12 +234,13 @@ fun FileRow(
     val parentName = item.file.parentFile?.let {
         if (it.absolutePath == FileRepository.root.absolutePath) "Internal storage" else it.name
     } ?: "Internal storage"
-    val subtitle = subtitleOverride ?: when {
+    val baseSubtitle = subtitleOverride ?: when {
         showParentPath && item.isDirectory -> "In $parentName · Folder"
         showParentPath -> "In $parentName · ${FileRepository.formatSize(item.size)}"
         item.isDirectory -> if (item.childCount >= 0) "${item.childCount} item${if (item.childCount == 1) "" else "s"}" else "Folder"
         else -> "${FileRepository.formatSize(item.size)} · ${FileRepository.formatDate(item.lastModified)}"
     }
+    val subtitle = if (tags.isNotEmpty()) "$baseSubtitle · ${tags.joinToString(" ") { "#$it" }}" else baseSubtitle
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
@@ -296,7 +318,8 @@ fun FileRow(
                     item.name,
                     item.isDirectory,
                     boxSize = boxSize,
-                    iconSize = if (compact) 20.dp else 24.dp
+                    iconSize = if (compact) 20.dp else 24.dp,
+                    tintOverride = folderTint
                 )
             }
             Spacer(Modifier.width(if (compact) 10.dp else 12.dp))
@@ -321,6 +344,10 @@ fun FileRow(
                 }
             }
             Spacer(Modifier.width(8.dp))
+            if (favorite) {
+                Icon(Icons.Rounded.Star, contentDescription = "Favorite", tint = NexColors.Amber, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+            }
             if (isSelected) {
                 Box(
                     Modifier

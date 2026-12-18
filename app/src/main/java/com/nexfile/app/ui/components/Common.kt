@@ -110,9 +110,11 @@ fun TypeIcon(
     isDirectory: Boolean,
     modifier: Modifier = Modifier,
     boxSize: Dp = 46.dp,
-    iconSize: Dp = 24.dp
+    iconSize: Dp = 24.dp,
+    tintOverride: Color? = null
 ) {
-    val (icon, color) = visualFor(name, isDirectory)
+    val (icon, baseColor) = visualFor(name, isDirectory)
+    val color = tintOverride ?: baseColor
     val shape = RoundedCornerShape(boxSize * 0.34f)
     Box(
         modifier = modifier
@@ -164,7 +166,6 @@ fun NexTextField(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(shape)
-                    .background(Glass.darkTint)
                     .background(Glass.fill)
                     .border(1.dp, Glass.border, shape)
                     .padding(horizontal = 13.dp, vertical = 12.dp),
@@ -211,7 +212,7 @@ fun ChoiceChip(
         label = "chipPress"
     )
     val bg by animateColorAsState(
-        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.06f),
+        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.20f) else Color.White.copy(alpha = 0.06f),
         label = "chipBg"
     )
     val border by animateColorAsState(
