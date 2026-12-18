@@ -24,15 +24,23 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.DriveFileRenameOutline
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.InsertDriveFile
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.NoteAdd
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Unarchive
@@ -60,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileItem
+import com.nexfile.app.data.OpenAsKind
 import com.nexfile.app.data.imageDimensions
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.ToolStore
@@ -96,7 +105,8 @@ fun SelectionActionBar(
     onExtract: () -> Unit,
     onShare: () -> Unit,
     onInfo: () -> Unit,
-    onFavorite: () -> Unit
+    onFavorite: () -> Unit,
+    onOpenAs: () -> Unit = {}
 ) {
     val single = selectedCount == 1 && selectedItems.size == 1
     val onlyItem = selectedItems.firstOrNull()
@@ -126,6 +136,7 @@ fun SelectionActionBar(
             }
             if (single && onlyItem != null && !onlyItem.isDirectory) {
                 ActionItem(Icons.Rounded.Share, "Share", onShare)
+                ActionItem(Icons.AutoMirrored.Rounded.OpenInNew, "Open as", onOpenAs)
             }
             if (single && onlyItem != null) {
                 ActionItem(Icons.Rounded.Info, "Info", onInfo)
@@ -332,7 +343,7 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)
         shape = RoundedCornerShape(28.dp),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TypeIcon(item.name, item.isDirectory, boxSize = 40.dp, iconSize = 22.dp)
+                TypeIcon(item.name, item.isDirectory, boxSize = 40.dp, iconSize = 22.dp, file = item.file)
                 Spacer(Modifier.width(10.dp))
                 Text("Details", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
             }
@@ -387,6 +398,12 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)
                     DetailRow("Size", FileRepository.formatSize(item.size))
                     DetailRow("Type", FileRepository.mimeType(item.file))
                     if (imageInfo != null) DetailRow("Dimensions", imageInfo ?: "")
+                }
+                if (!item.isDirectory) {
+                    val realExt = FileRepository.effectiveExtension(item.file)
+                    if (item.file.extension.isEmpty() && realExt.isNotEmpty()) {
+                        DetailRow("Detected type", ".$realExt (from file content)")
+                    }
                 }
                 DetailRow("Modified", FileRepository.formatDate(item.lastModified))
                 DetailRow("Readable", if (item.file.canRead()) "Yes" else "No")
@@ -488,6 +505,54 @@ fun DetailsDialog(item: FileItem, onDismiss: () -> Unit, onExtract: (() -> Unit)
             }
         }
     )
+}
+
+@Composable
+fun OpenAsDialog(fileName: String, onDismiss: () -> Unit, onPick: (OpenAsKind) -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = DialogBg,
+        shape = RoundedCornerShape(28.dp),
+        title = {
+            Column {
+                Text("Open as", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(fileName, color = NexColors.TextSecondary, fontSize = 12.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+        },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val options = listOf(
+                    Triple(OpenAsKind.TEXT, "Text", "View and edit as plain text"),
+                    Triple(OpenAsKind.IMAGE, "Image", "Open in the built-in image viewer"),
+                    Triple(OpenAsKind.AUDIO, "Audio", "Play with the built-in music player"),
+                    Triple(OpenAsKind.VIDEO, "Video", "Play with the built-in video player"),
+                    Triple(OpenAsKind.PDF, "PDF", "Open in the built-in PDF viewer"),
+                    Triple(OpenAsKind.APK, "APK", "Install as an Android app"),
+                    Triple(OpenAsKind.OTHER, "Other", "Open with another app on this device")
+                )
+                options.forEachIndexed { index, (kind, title, subtitle) ->
+                    if (index > 0) Spacer(Modifier.height(6.dp))
+                    CreateOption(icon = openAsIcon(kind), title = title, subtitle = subtitle, onClick = { onPick(kind) })
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel", color = NexColors.TextSecondary)
+            }
+        }
+    )
+}
+
+private fun openAsIcon(kind: OpenAsKind): ImageVector = when (kind) {
+    OpenAsKind.TEXT -> Icons.Rounded.Description
+    OpenAsKind.IMAGE -> Icons.Rounded.Image
+    OpenAsKind.AUDIO -> Icons.Rounded.MusicNote
+    OpenAsKind.VIDEO -> Icons.Rounded.Movie
+    OpenAsKind.PDF -> Icons.Rounded.PictureAsPdf
+    OpenAsKind.APK -> Icons.Rounded.Android
+    OpenAsKind.OTHER -> Icons.Rounded.InsertDriveFile
 }
 
 @Composable
