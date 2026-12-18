@@ -10,7 +10,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class SortMode(val label: String) { NAME("Name"), SIZE("Size"), DATE("Date") }
+enum class SortMode(val label: String) { NAME("Name"), SIZE("Size"), DATE("Date"), TYPE("Type") }
 
 enum class FileCategory(val label: String) {
     IMAGES("Images"),
@@ -86,6 +86,11 @@ object FileRepository {
             SortMode.NAME -> Comparator { a, b -> a.name.compareTo(b.name, ignoreCase = true) }
             SortMode.SIZE -> compareBy { it.size }
             SortMode.DATE -> compareBy { it.lastModified }
+            SortMode.TYPE -> Comparator { a, b ->
+                val ca = if (a.isDirectory) -1 else categoryOf(a.name, false).ordinal
+                val cb = if (b.isDirectory) -1 else categoryOf(b.name, false).ordinal
+                if (ca != cb) ca.compareTo(cb) else a.name.compareTo(b.name, ignoreCase = true)
+            }
         }
         return items.sortedWith(dirFirst.then(if (ascending) secondary else secondary.reversed()))
     }
@@ -162,6 +167,22 @@ object FileRepository {
         } catch (_: Exception) {
             0L
         }
+    }
+
+    /** Total bytes and number of files inside a folder (recursive). */
+    fun folderStats(dir: File): Pair<Long, Int> {
+        var bytes = 0L
+        var files = 0
+        try {
+            dir.walkTopDown().maxDepth(30).forEach {
+                if (it.isFile) {
+                    bytes += it.length()
+                    files++
+                }
+            }
+        } catch (_: Exception) {
+        }
+        return bytes to files
     }
 
     fun formatSize(bytes: Long): String {
