@@ -117,6 +117,7 @@ fun FilesTab(vm: FilesViewModel) {
         enabled = state.selected.isEmpty() && !state.searchActive && dialog == null &&
             state.currentDir.absolutePath != FileRepository.root.absolutePath
     ) { vm.goUp() }
+    BackHandler(enabled = state.openAsFile != null) { vm.dismissOpenAs() }
 
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
@@ -305,6 +306,7 @@ fun FilesTab(vm: FilesViewModel) {
                         }
                         vm.clearSelection()
                     },
+                    onOpenAs = { selectedItems.firstOrNull()?.let { if (!it.isDirectory) vm.askOpenAs(it.file) } },
                     onInfo = { selectedItems.firstOrNull()?.let { dialog = FileDialog.Details(it) } },
                     onFavorite = {
                         val paths = state.selected
@@ -352,6 +354,14 @@ fun FilesTab(vm: FilesViewModel) {
                 confirmDelete = false
                 vm.deleteSelected()
             }
+        )
+    }
+
+    state.openAsFile?.let { file ->
+        OpenAsDialog(
+            fileName = file.name,
+            onDismiss = vm::dismissOpenAs,
+            onPick = { kind -> vm.openAs(file, kind) }
         )
     }
 
