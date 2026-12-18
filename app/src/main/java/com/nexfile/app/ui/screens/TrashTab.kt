@@ -1,6 +1,5 @@
 package com.nexfile.app.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -22,7 +21,6 @@ import androidx.compose.material.icons.rounded.RestoreFromTrash
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -34,6 +32,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -43,6 +42,7 @@ import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.TrashEntry
 import com.nexfile.app.data.TrashManager
 import com.nexfile.app.ui.components.EmptyState
+import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.TypeIcon
 import com.nexfile.app.ui.theme.NexColors
 import kotlinx.coroutines.Dispatchers
@@ -96,11 +96,12 @@ fun TrashTab() {
                 else -> LazyColumn(
                     modifier = Modifier.fillMaxSize(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
                     items(entries, key = { it.id }) { entry ->
                         TrashRow(
                             entry = entry,
+                            modifier = Modifier.animateItem(),
                             onRestore = {
                                 scope.launch {
                                     val error = withContext(Dispatchers.IO) { trash.restore(entry.id) }
@@ -124,8 +125,8 @@ fun TrashTab() {
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            containerColor = NexColors.Surface,
-            shape = RoundedCornerShape(24.dp),
+            containerColor = Color(0xFF10182B),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Empty Recycle Bin?", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
             text = {
                 Text(
@@ -158,8 +159,8 @@ fun TrashTab() {
     pendingDelete?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            containerColor = NexColors.Surface,
-            shape = RoundedCornerShape(24.dp),
+            containerColor = Color(0xFF10182B),
+            shape = RoundedCornerShape(28.dp),
             title = { Text("Delete forever?", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
             text = {
                 Text(
@@ -191,15 +192,13 @@ fun TrashTab() {
 }
 
 @Composable
-private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = NexColors.Surface.copy(alpha = 0.9f),
-        border = BorderStroke(1.dp, NexColors.Outline.copy(alpha = 0.55f)),
-        modifier = Modifier.fillMaxWidth()
+private fun TrashRow(entry: TrashEntry, onRestore: () -> Unit, onDelete: () -> Unit, modifier: Modifier = Modifier) {
+    GlassCard(
+        shape = RoundedCornerShape(22.dp),
+        modifier = modifier.fillMaxWidth()
     ) {
         Row(
-            Modifier.padding(start = 12.dp, end = 2.dp, top = 10.dp, bottom = 10.dp),
+            Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TypeIcon(entry.name, entry.isDirectory)
