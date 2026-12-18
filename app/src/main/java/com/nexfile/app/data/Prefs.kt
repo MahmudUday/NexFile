@@ -85,4 +85,44 @@ class Prefs(context: Context) {
     fun reset() {
         sp.edit().clear().apply()
     }
+
+    fun exportJson(): String {
+        return org.json.JSONObject()
+            .put("sort", sort.name)
+            .put("ascending", ascending)
+            .put("showHidden", showHidden)
+            .put("grid", grid)
+            .put("confirmDelete", confirmDelete)
+            .put("compact", compact)
+            .put("thumbnails", thumbnails)
+            .put("listThumbnails", listThumbnails)
+            .put("keepScreenOn", keepScreenOn)
+            .put("autoPlayNext", autoPlayNext)
+            .put("autoUpdateCheck", autoUpdateCheck)
+            .toString()
+    }
+
+    fun importJson(text: String): Boolean {
+        return try {
+            val o = org.json.JSONObject(text)
+            sort = try {
+                SortMode.valueOf(o.optString("sort", SortMode.NAME.name))
+            } catch (_: Exception) {
+                SortMode.NAME
+            }
+            ascending = o.optBoolean("ascending", ascending)
+            showHidden = o.optBoolean("showHidden", showHidden)
+            grid = o.optBoolean("grid", grid)
+            confirmDelete = o.optBoolean("confirmDelete", confirmDelete)
+            compact = o.optBoolean("compact", compact)
+            thumbnails = o.optBoolean("thumbnails", thumbnails)
+            listThumbnails = o.optBoolean("listThumbnails", listThumbnails)
+            keepScreenOn = o.optBoolean("keepScreenOn", keepScreenOn)
+            autoPlayNext = o.optBoolean("autoPlayNext", autoPlayNext)
+            autoUpdateCheck = o.optBoolean("autoUpdateCheck", autoUpdateCheck)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 }

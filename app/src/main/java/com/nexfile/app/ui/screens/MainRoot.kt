@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Folder
@@ -125,9 +126,10 @@ private fun MainTabs(vm: FilesViewModel, state: BrowserUiState) {
             ) { t ->
                 when (t) {
                     0 -> FilesTab(vm)
-                    1 -> AnalyzerTab(vm)
-                    2 -> TrashTab()
-                    3 -> SettingsTab(vm)
+                    1 -> ToolsTab(vm)
+                    2 -> AnalyzerTab(vm)
+                    3 -> TrashTab()
+                    4 -> SettingsTab(vm)
                 }
             }
         }
@@ -140,8 +142,9 @@ private fun NexBottomBar(selected: Int, onSelect: (Int) -> Unit) {
     val tabs = remember {
         listOf(
             TabItem("Files", Icons.Rounded.Folder, NexColors.Blue),
-            TabItem("Analyze", Icons.Rounded.DonutLarge, NexColors.Sky),
-            TabItem("Trash", Icons.Rounded.DeleteOutline, NexColors.Lavender),
+            TabItem("Tools", Icons.Rounded.Build, NexColors.Sky),
+            TabItem("Analyze", Icons.Rounded.DonutLarge, NexColors.Lavender),
+            TabItem("Trash", Icons.Rounded.DeleteOutline, NexColors.Indigo),
             TabItem("Settings", Icons.Rounded.Settings, Color.White)
         )
     }
