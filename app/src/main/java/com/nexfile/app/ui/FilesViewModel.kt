@@ -7,6 +7,7 @@ import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.Prefs
 import com.nexfile.app.data.SortMode
+import com.nexfile.app.data.StartTab
 import com.nexfile.app.data.TrashManager
 import com.nexfile.app.data.ZipManager
 import kotlinx.coroutines.Dispatchers
@@ -31,7 +32,13 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             sort = prefs.sort,
             ascending = prefs.ascending,
             showHidden = prefs.showHidden,
-            grid = prefs.grid
+            grid = prefs.grid,
+            confirmDelete = prefs.confirmDelete,
+            compact = prefs.compact,
+            thumbnails = prefs.thumbnails,
+            keepScreenOn = prefs.keepScreenOn,
+            autoPlayNext = prefs.autoPlayNext,
+            startTab = prefs.startTab
         )
     )
     val state: StateFlow<BrowserUiState> = _state.asStateFlow()
@@ -72,16 +79,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             toast("Permission denied: cannot open this folder")
             return
         }
-        val items = try {
-            FileRepository.list(dir, _state.value.showHidden, _state.value.sort, _state.value.ascending)
-        } catch (_: Exception) {
-            emptyList()
-        }
         _state.update {
             it.copy(
                 currentDir = dir,
-                items = items,
-                loading = false,
+                items = emptyList(),
+                loading = true,
                 selected = emptySet(),
                 searchActive = false,
                 searchQuery = "",
@@ -89,15 +91,34 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                 searching = false
             )
         }
+        val snapshot = _state.value
+        loadJob = viewModelScope.launch {
+            val items = withContext(Dispatchers.IO) {
+                try {
+                    FileRepository.list(dir, snapshot.showHidden, snapshot.sort, snapshot.ascending)
+                } catch (_: Exception) {
+                    emptyList()
+                }
+            }
+            _state.update {
+                if (it.currentDir.absolutePath == dir.absolutePath) it.copy(items = items, loading = false) else it
+            }
+        }
     }
 
     fun refresh() {
         val snapshot = _state.value
-        viewModelScope.launch {
+        val dir = snapshot.currentDir
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
             val items = withContext(Dispatchers.IO) {
-                FileRepository.list(snapshot.currentDir, snapshot.showHidden, snapshot.sort, snapshot.ascending)
+                try {
+                    FileRepository.list(dir, snapshot.showHidden, snapshot.sort, snapshot.ascending)
+                } catch (_: Exception) {
+                    emptyList()
+                }
             }
-            _state.update { it.copy(items = items) }
+            _state.update { if (it.currentDir.absolutePath == dir.absolutePath) it.copy(items = items, loading = false) else it }
         }
     }
 
@@ -128,12 +149,21 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(editorFile = file) }
             return
         }
+        if (FileRepository.viewerKind(file) != null) {
+            _state.update { it.copy(viewerFile = file) }
+            return
+        }
         val error = FileRepository.openFile(getApplication(), file)
         if (error != null) toast(error)
     }
 
     fun closeEditor() {
         _state.update { it.copy(editorFile = null) }
+        refresh()
+    }
+
+    fun closeViewer() {
+        _state.update { it.copy(viewerFile = null) }
         refresh()
     }
 
@@ -162,12 +192,81 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(grid = grid) }
     }
 
+    fun setConfirmDelete(value: Boolean) {
+        prefs.confirmDelete = value
+        _state.update { it.copy(confirmDelete = value) }
+    }
+
+    fun setCompact(value: Boolean) {
+        prefs.compact = value
+        _state.update { it.copy(compact = value) }
+    }
+
+    fun setThumbnails(value: Boolean) {
+        prefs.thumbnails = value
+        _state.update { it.copy(thumbnails = value) }
+    }
+
+    fun setKeepScreenOn(value: Boolean) {
+        prefs.keepScreenOn = value
+        _state.update { it.copy(keepScreenOn = value) }
+    }
+
+    fun setAutoPlayNext(value: Boolean) {
+        prefs.autoPlayNext = value
+        _state.update { it.copy(autoPlayNext = value) }
+    }
+
+    fun setStartTab(value: StartTab) {
+        prefs.startTab = value
+        _state.update { it.copy(startTab = value) }
+    }
+
+    fun resetPreferences() {
+        prefs.reset()
+        _state.update {
+            it.copy(
+                sort = SortMode.NAME,
+                ascending = true,
+                showHidden = false,
+                grid = false,
+                confirmDelete = false,
+                compact = false,
+                thumbnails = true,
+                keepScreenOn = true,
+                autoPlayNext = true,
+                startTab = StartTab.FILES
+            )
+        }
+        reloadCurrent()
+        toast("Preferences reset")
+    }
+
+    fun clearTrash() {
+        viewModelScope.launch {
+            val error = withContext(Dispatchers.IO) {
+                try {
+                    trashManager.empty()
+                    null
+                } catch (e: Exception) {
+                    e.message ?: "Could not empty Recycle Bin"
+                }
+            }
+            toast(error ?: "Recycle Bin emptied")
+        }
+    }
+
     private fun reloadCurrent() {
-        val dir = _state.value.currentDir
+        val s = _state.value
+        val dir = s.currentDir
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val items = withContext(Dispatchers.IO) {
-                FileRepository.list(dir, _state.value.showHidden, _state.value.sort, _state.value.ascending)
+                try {
+                    FileRepository.list(dir, _state.value.showHidden, _state.value.sort, _state.value.ascending)
+                } catch (_: Exception) {
+                    emptyList()
+                }
             }
             _state.update { if (it.currentDir.absolutePath == dir.absolutePath) it.copy(items = items) else it }
         }
@@ -224,7 +323,7 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             for (src in clip.files) {
                 if (!src.exists()) continue
                 progress("${if (clip.cut) "Moving" else "Copying"} ${src.name}")
-                if (clip.cut && src.absolutePath.startsWith(dir.absolutePath + File.separator)) {
+                if (src.absolutePath.startsWith(dir.absolutePath + File.separator) && clip.cut) {
                     failed++
                     continue
                 }
@@ -258,7 +357,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             }
             val snapshot = _state.value
             val items = withContext(Dispatchers.IO) {
-                FileRepository.list(snapshot.currentDir, snapshot.showHidden, snapshot.sort, snapshot.ascending)
+                try {
+                    FileRepository.list(snapshot.currentDir, snapshot.showHidden, snapshot.sort, snapshot.ascending)
+                } catch (_: Exception) {
+                    emptyList()
+                }
             }
             _state.update { it.copy(items = items, operationLabel = null) }
             if (snapshot.searchActive && snapshot.searchQuery.isNotBlank()) {
@@ -475,4 +578,5 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         }
         return result
     }
+
 }
