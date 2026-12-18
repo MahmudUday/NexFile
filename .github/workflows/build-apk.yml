@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.3.0"
+  VERSION_NAME: "1.4.0"
 
 jobs:
   build:
@@ -105,6 +105,12 @@ jobs:
           body: |
             NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
             Commit: ${{ github.sha }}
+
+            What's new in 1.4.0:
+            - Tap an APK to install it directly; "Install APK" also in APK manager and Open as dialog
+            - Files without an extension are detected by their content: video, image, audio, PDF and APK open correctly
+            - New "Open as" dialog (long-press > Open as, or tap an unknown file): Text, Image, Audio, Video, PDF, APK, Other
+            - Fixed file type, icon, thumbnail and MIME detection for renamed or extension-less files
 
             What's new in 1.3.0:
             - New Tools tab with 18 tools
