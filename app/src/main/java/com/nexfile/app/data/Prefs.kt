@@ -2,6 +2,8 @@ package com.nexfile.app.data
 
 import android.content.Context
 
+enum class StartTab(val label: String) { FILES("Files"), RECENTS("Recents") }
+
 class Prefs(context: Context) {
 
     private val sp = context.applicationContext.getSharedPreferences("nexfile_prefs", Context.MODE_PRIVATE)
@@ -33,4 +35,48 @@ class Prefs(context: Context) {
         set(value) {
             sp.edit().putBoolean("grid", value).apply()
         }
+
+    var confirmDelete: Boolean
+        get() = sp.getBoolean("confirm_delete", false)
+        set(value) {
+            sp.edit().putBoolean("confirm_delete", value).apply()
+        }
+
+    var compact: Boolean
+        get() = sp.getBoolean("compact", false)
+        set(value) {
+            sp.edit().putBoolean("compact", value).apply()
+        }
+
+    var thumbnails: Boolean
+        get() = sp.getBoolean("thumbnails", true)
+        set(value) {
+            sp.edit().putBoolean("thumbnails", value).apply()
+        }
+
+    var keepScreenOn: Boolean
+        get() = sp.getBoolean("keep_screen_on", true)
+        set(value) {
+            sp.edit().putBoolean("keep_screen_on", value).apply()
+        }
+
+    var autoPlayNext: Boolean
+        get() = sp.getBoolean("auto_play_next", true)
+        set(value) {
+            sp.edit().putBoolean("auto_play_next", value).apply()
+        }
+
+    var startTab: StartTab
+        get() = try {
+            StartTab.valueOf(sp.getString("start_tab", StartTab.FILES.name) ?: StartTab.FILES.name)
+        } catch (_: Exception) {
+            StartTab.FILES
+        }
+        set(value) {
+            sp.edit().putString("start_tab", value.name).apply()
+        }
+
+    fun reset() {
+        sp.edit().clear().apply()
+    }
 }
