@@ -44,6 +44,7 @@ object UpdateManager {
 
     const val RELEASE_API = "https://api.github.com/repos/MahmudUday/NexFile/releases/tags/latest"
     const val APK_URL = "https://github.com/MahmudUday/NexFile/releases/download/latest/NexFile.apk"
+    const val VERSION_JSON_URL = "https://github.com/MahmudUday/NexFile/releases/download/latest/version.json"
     private const val CHANNEL_ID = "nexfile_updates"
     private const val NOTIFICATION_ID = 4201
     private const val WORK_NAME = "nexfile_update_check"
@@ -51,6 +52,37 @@ object UpdateManager {
     private val VERSION_REGEX = Regex("NexFile\\s+v?([0-9][0-9A-Za-z._-]*)\\s*\\(", RegexOption.IGNORE_CASE)
 
     fun check(): UpdateCheck {
+        // First try the release asset (not rate limited). The GitHub API allows only 60 calls
+        // per hour per IP, so it often returns 403 on shared mobile networks.
+        checkVersionJson()?.let { return it }
+        return try {
+            checkReleaseApi()
+        } catch (e: Exception) {
+            val msg = e.message ?: "Could not check for updates"
+            UpdateCheck.Failed(
+                if (msg.contains("403")) "GitHub blocked the check for now (rate limit, error 403). Please try again later."
+                else msg
+            )
+        }
+    }
+
+    private fun checkVersionJson(): UpdateCheck? {
+        return try {
+            val json = httpGet(VERSION_JSON_URL)
+            val obj = JSONObject(json)
+            val build = obj.optInt("build", 0)
+            if (build <= 0) return null
+            val version = obj.optString("version", BuildConfig.VERSION_NAME)
+            val notes = obj.optString("notes", "").trim()
+            val url = obj.optString("apk", APK_URL).ifBlank { APK_URL }
+            val info = UpdateInfo(versionName = version, build = build, notes = notes, apkUrl = url)
+            if (build > BuildConfig.VERSION_CODE) UpdateCheck.Available(info) else UpdateCheck.UpToDate
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun checkReleaseApi(): UpdateCheck {
         return try {
             val json = httpGet(RELEASE_API)
             val obj = JSONObject(json)
