@@ -7,8 +7,8 @@ import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.Prefs
 import com.nexfile.app.data.SortMode
-import com.nexfile.app.data.StartTab
 import com.nexfile.app.data.TrashManager
+import com.nexfile.app.data.UpdateManager
 import com.nexfile.app.data.ZipManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -38,7 +38,8 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
             thumbnails = prefs.thumbnails,
             keepScreenOn = prefs.keepScreenOn,
             autoPlayNext = prefs.autoPlayNext,
-            startTab = prefs.startTab
+            listThumbnails = prefs.listThumbnails,
+            autoUpdateCheck = prefs.autoUpdateCheck
         )
     )
     val state: StateFlow<BrowserUiState> = _state.asStateFlow()
@@ -217,9 +218,15 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
         _state.update { it.copy(autoPlayNext = value) }
     }
 
-    fun setStartTab(value: StartTab) {
-        prefs.startTab = value
-        _state.update { it.copy(startTab = value) }
+    fun setListThumbnails(value: Boolean) {
+        prefs.listThumbnails = value
+        _state.update { it.copy(listThumbnails = value) }
+    }
+
+    fun setAutoUpdateCheck(value: Boolean) {
+        prefs.autoUpdateCheck = value
+        _state.update { it.copy(autoUpdateCheck = value) }
+        UpdateManager.schedule(getApplication(), value)
     }
 
     fun resetPreferences() {
@@ -235,9 +242,11 @@ class FilesViewModel(app: Application) : AndroidViewModel(app) {
                 thumbnails = true,
                 keepScreenOn = true,
                 autoPlayNext = true,
-                startTab = StartTab.FILES
+                listThumbnails = true,
+                autoUpdateCheck = true
             )
         }
+        UpdateManager.schedule(getApplication(), true)
         reloadCurrent()
         toast("Preferences reset")
     }
