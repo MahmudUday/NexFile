@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.2.1"
+  VERSION_NAME: "1.3.0"
 
 jobs:
   build:
@@ -105,6 +105,22 @@ jobs:
           body: |
             NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
             Commit: ${{ github.sha }}
+
+            What's new in 1.3.0:
+            - New Tools tab with 18 tools
+            - Batch rename with preview and undo, duplicate finder (SHA-256), folder compare
+            - Cleanup center: storage health, junk, duplicate photos, large, old and empty files, daily reminder
+            - Archive manager: ZIP with AES-256 password, 7Z, TAR, GZIP, BZIP2, XZ and RAR (RAR4) with zip-slip and zip-bomb protection
+            - PDF studio: merge, split, extract pages, rotate
+            - Image studio: compress, resize, convert, rotate, crop
+            - JSON formatter, Office text preview (DOCX, XLSX, PPTX)
+            - APK manager: inspect and back up installed apps
+            - QR and Wi-Fi file sharing on your local network
+            - Private vault with AES-256-GCM and Android Keystore keys
+            - App lock with PIN (salted PBKDF2 hash) and biometrics
+            - Gallery with timeline and albums, music player with playlists
+            - Favorites, tags, folder colors, operation history with rename undo
+            - Search filters by type and size, backup and restore with checksum, home screen storage widget
 
             Signed with the same release key as earlier builds, so this APK installs as an update over the old version.
           files: dist/NexFile.apk
