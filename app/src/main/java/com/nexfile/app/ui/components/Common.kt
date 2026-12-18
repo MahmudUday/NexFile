@@ -58,16 +58,18 @@ import androidx.compose.ui.unit.sp
 import com.nexfile.app.data.FileCategory
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.ui.theme.NexColors
+import java.io.File
 import java.util.Locale
 
-fun visualFor(name: String, isDirectory: Boolean): Pair<ImageVector, Color> {
+fun visualFor(name: String, isDirectory: Boolean, file: File? = null): Pair<ImageVector, Color> {
     if (isDirectory) return Icons.Rounded.Folder to NexColors.Mint
-    return when (FileRepository.categoryOf(name, false)) {
+    val category = if (file != null) FileRepository.categoryOf(file) else FileRepository.categoryOf(name, false)
+    return when (category) {
         FileCategory.IMAGES -> Icons.Rounded.Image to NexColors.Pink
         FileCategory.VIDEOS -> Icons.Rounded.Movie to NexColors.Violet
         FileCategory.AUDIO -> Icons.Rounded.MusicNote to NexColors.Amber
         FileCategory.DOCUMENTS -> {
-            val ext = name.substringAfterLast('.', "").lowercase(Locale.US)
+            val ext = if (file != null) FileRepository.effectiveExtension(file) else name.substringAfterLast('.', "").lowercase(Locale.US)
             if (ext == "pdf") Icons.Rounded.PictureAsPdf to NexColors.Sky else Icons.Rounded.Description to NexColors.Blue
         }
         FileCategory.ARCHIVES -> Icons.Rounded.Archive to NexColors.Orange
@@ -111,9 +113,10 @@ fun TypeIcon(
     modifier: Modifier = Modifier,
     boxSize: Dp = 46.dp,
     iconSize: Dp = 24.dp,
-    tintOverride: Color? = null
+    tintOverride: Color? = null,
+    file: File? = null
 ) {
-    val (icon, baseColor) = visualFor(name, isDirectory)
+    val (icon, baseColor) = visualFor(name, isDirectory, file)
     val color = tintOverride ?: baseColor
     val shape = RoundedCornerShape(boxSize * 0.34f)
     Box(
@@ -216,7 +219,7 @@ fun ChoiceChip(
         label = "chipBg"
     )
     val border by animateColorAsState(
-        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.20f),
+        targetValue = if (selected) NexColors.Mint.copy(alpha = 0.85f) else Color.Black.copy(alpha = 0.20f),
         label = "chipBorder"
     )
     val textColor by animateColorAsState(
