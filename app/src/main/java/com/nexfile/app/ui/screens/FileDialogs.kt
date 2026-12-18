@@ -61,6 +61,7 @@ import com.nexfile.app.data.FileItem
 import com.nexfile.app.data.FileRepository
 import com.nexfile.app.data.imageDimensions
 import com.nexfile.app.ui.components.Glass
+import com.nexfile.app.ui.components.GlassCard
 import com.nexfile.app.ui.components.NexTextField
 import com.nexfile.app.ui.components.TypeIcon
 import com.nexfile.app.ui.theme.NexColors
