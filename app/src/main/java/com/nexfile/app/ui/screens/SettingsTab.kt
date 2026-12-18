@@ -1,10 +1,15 @@
 package com.nexfile.app.ui.screens
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,16 +31,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.ThumbUp
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material.icons.rounded.Visibility
@@ -48,8 +56,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -58,18 +68,31 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.nexfile.app.BuildConfig
+import com.nexfile.app.R
 import com.nexfile.app.data.SortMode
-import com.nexfile.app.data.StartTab
+import com.nexfile.app.data.UpdateCheck
+import com.nexfile.app.data.UpdateInfo
+import com.nexfile.app.data.UpdateManager
+import com.nexfile.app.ui.BrowserUiState
 import com.nexfile.app.ui.FilesViewModel
 import com.nexfile.app.ui.components.ChoiceChip
 import com.nexfile.app.ui.components.Glass
 import com.nexfile.app.ui.components.GlassCard
+import com.nexfile.app.ui.components.GlassPill
+import com.nexfile.app.ui.components.NexButton
 import com.nexfile.app.ui.theme.NexColors
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 private const val CREATOR_NAME = "Mahmud Uday"
 private const val CREATOR_LINK = "https://itsuday.vercel.app"
@@ -78,6 +101,7 @@ private const val CREATOR_LINK = "https://itsuday.vercel.app"
 fun SettingsTab(vm: FilesViewModel) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var confirmClearTrash by remember { mutableStateOf(false) }
     var confirmReset by remember { mutableStateOf(false) }
 
@@ -87,6 +111,10 @@ fun SettingsTab(vm: FilesViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item { ScreenHeader("Settings", "Make NexFile work the way you like") }
+
+        item {
+            UpdatesSection(state = state, onAutoChange = vm::setAutoUpdateCheck, scope = scope)
+        }
 
         item {
             SettingsSection("BROWSER", Icons.Rounded.Folder, NexColors.Mint) {
@@ -101,7 +129,7 @@ fun SettingsTab(vm: FilesViewModel) {
                 SwitchRow(
                     icon = Icons.Rounded.GridView,
                     title = "Grid view",
-                    subtitle = "Show files as cards in two columns",
+                    subtitle = "Show files as glass cards in two columns",
                     checked = state.grid,
                     onCheckedChange = vm::setGrid
                 )
@@ -115,9 +143,9 @@ fun SettingsTab(vm: FilesViewModel) {
                 )
                 RowDivider()
                 SwitchRow(
-                    icon = Icons.Rounded.ThumbUp,
-                    title = "Image thumbnails in grid",
-                    subtitle = "Show small previews of photos in grid view",
+                    icon = Icons.Rounded.Image,
+                    title = "Image thumbnails",
+                    subtitle = "Show photo previews in grid view and in the file list",
                     checked = state.thumbnails,
                     onCheckedChange = vm::setThumbnails
                 )
@@ -155,18 +183,8 @@ fun SettingsTab(vm: FilesViewModel) {
                     icon = Icons.Rounded.AutoAwesome,
                     tint = NexColors.Violet,
                     title = "Liquid Glass theme",
-                    subtitle = "Frosted glass cards, flowing colour and smooth motion"
+                    subtitle = "Frosted glass cards with a bright specular edge, drifting aqua-indigo colour blobs and smooth motion"
                 )
-                RowDivider()
-                Column(Modifier.padding(vertical = 12.dp)) {
-                    Text("Tab to open at launch", color = NexColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StartTab.entries.forEach { tab ->
-                            ChoiceChip(tab.label, state.startTab == tab) { vm.setStartTab(tab) }
-                        }
-                    }
-                }
             }
         }
 
@@ -177,7 +195,8 @@ fun SettingsTab(vm: FilesViewModel) {
                     title = "Auto-play next song",
                     subtitle = "Play the next audio file in the folder when one ends",
                     checked = state.autoPlayNext,
-                    onCheckedChange = vm::setAutoPlayNext
+                    onCheckedChange = vm::setAutoPlayNext,
+                    tint = NexColors.Amber
                 )
                 RowDivider()
                 SwitchRow(
@@ -185,13 +204,14 @@ fun SettingsTab(vm: FilesViewModel) {
                     title = "Keep screen on while viewing",
                     subtitle = "Stop the screen from sleeping during photos, videos, music and PDFs",
                     checked = state.keepScreenOn,
-                    onCheckedChange = vm::setKeepScreenOn
+                    onCheckedChange = vm::setKeepScreenOn,
+                    tint = NexColors.Amber
                 )
             }
         }
 
         item {
-            SettingsSection("STORAGE & DATA", Icons.Rounded.Storage, NexColors.Blue) {
+            SettingsSection("STORAGE & DATA", Icons.Rounded.Storage, NexColors.Sky) {
                 Column(Modifier.padding(vertical = 10.dp)) {
                     ActionRow(
                         icon = Icons.Rounded.DeleteSweep,
@@ -217,10 +237,10 @@ fun SettingsTab(vm: FilesViewModel) {
         }
 
         item {
-            SettingsSection("FILE ACCESS", Icons.Rounded.Storage, NexColors.Blue) {
+            SettingsSection("FILE ACCESS", Icons.Rounded.Storage, NexColors.Sky) {
                 Column(Modifier.padding(vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        IconBadge(Icons.Rounded.Storage, NexColors.Blue)
+                        IconBadge(Icons.Rounded.Storage, NexColors.Sky)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text("All files access", color = NexColors.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
@@ -257,13 +277,17 @@ fun SettingsTab(vm: FilesViewModel) {
                 Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
-                            .size(50.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(NexColors.accentGradient)
-                            .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(16.dp)),
+                            .size(54.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(Color.Black.copy(alpha = 0.15f))
+                            .border(1.dp, Glass.border, RoundedCornerShape(17.dp)),
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.Folder, contentDescription = null, tint = Color.White, modifier = Modifier.size(27.dp))
+                        Image(
+                            painter = painterResource(R.mipmap.ic_launcher),
+                            contentDescription = "NexFile",
+                            modifier = Modifier.fillMaxSize()
+                        )
                     }
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
@@ -276,7 +300,7 @@ fun SettingsTab(vm: FilesViewModel) {
                         )
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            "A fast, private file manager with built-in viewers. Works fully offline and has no internet permission.",
+                            "A fast file manager with built-in viewers, a junk cleaner and a storage analyzer. Your files never leave this device.",
                             color = NexColors.TextSecondary,
                             fontSize = 12.sp,
                             lineHeight = 17.sp
@@ -287,8 +311,8 @@ fun SettingsTab(vm: FilesViewModel) {
                 InfoRow(
                     icon = Icons.Rounded.WifiOff,
                     tint = NexColors.Green,
-                    title = "Offline and private",
-                    subtitle = "Your files never leave this device"
+                    title = "Private by design",
+                    subtitle = "The app connects to the internet only to check GitHub for app updates. Your files are never uploaded."
                 )
             }
         }
@@ -343,7 +367,7 @@ fun SettingsTab(vm: FilesViewModel) {
                     }
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        "NexFile · $CREATOR_NAME · Made with care",
+                        "NexFile · ${CREATOR_NAME} · Made with care",
                         color = NexColors.TextSecondary,
                         fontSize = 11.5.sp
                     )
@@ -369,7 +393,7 @@ fun SettingsTab(vm: FilesViewModel) {
     if (confirmReset) {
         ConfirmDialog(
             title = "Reset preferences?",
-            message = "Sort, view, playback and launch settings go back to their defaults. Your files are not touched.",
+            message = "Sort, view, playback and update settings go back to their defaults. Your files are not touched.",
             confirmLabel = "Reset",
             danger = false,
             onDismiss = { confirmReset = false },
@@ -378,6 +402,199 @@ fun SettingsTab(vm: FilesViewModel) {
                 vm.resetPreferences()
             }
         )
+    }
+}
+
+@Composable
+private fun UpdatesSection(state: BrowserUiState, onAutoChange: (Boolean) -> Unit, scope: CoroutineScope) {
+    val context = LocalContext.current
+    var checking by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var statusOk by remember { mutableStateOf(true) }
+    var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    var progress by remember { mutableIntStateOf(-1) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var apkFile by remember { mutableStateOf<File?>(null) }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    fun askNotifications() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    fun startCheck() {
+        if (checking || progress >= 0) return
+        askNotifications()
+        checking = true
+        status = null
+        errorText = null
+        update = null
+        apkFile = null
+        scope.launch {
+            when (val result = withContext(Dispatchers.IO) { UpdateManager.check() }) {
+                is UpdateCheck.Available -> {
+                    update = result.info
+                    statusOk = true
+                    status = "New build available: ${result.info.versionName} (build ${result.info.build})"
+                }
+                UpdateCheck.UpToDate -> {
+                    statusOk = true
+                    status = "You are on the latest build."
+                }
+                is UpdateCheck.Failed -> {
+                    statusOk = false
+                    status = "Could not check for updates: ${result.message}"
+                }
+            }
+            checking = false
+        }
+    }
+
+    fun downloadAndInstall() {
+        val info = update ?: return
+        if (progress >= 0) return
+        errorText = null
+        val existing = apkFile
+        if (existing != null && existing.exists()) {
+            val err = UpdateManager.install(context, existing)
+            if (err != null) errorText = err
+            return
+        }
+        progress = 0
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) {
+                    UpdateManager.download(context, info.apkUrl) { p -> progress = p }
+                }
+                apkFile = file
+                progress = -1
+                val err = UpdateManager.install(context, file)
+                if (err != null) errorText = err
+            } catch (e: Exception) {
+                errorText = e.message ?: "Download failed"
+                progress = -1
+            }
+        }
+    }
+
+    SettingsSection("UPDATES", Icons.Rounded.SystemUpdate, NexColors.Green) {
+        Column(Modifier.padding(vertical = 10.dp)) {
+            InfoRow(
+                icon = Icons.Rounded.SystemUpdate,
+                tint = NexColors.Green,
+                title = "NexFile ${BuildConfig.VERSION_NAME} · build ${BuildConfig.VERSION_CODE}",
+                subtitle = "Updates come straight from GitHub Releases"
+            )
+            RowDivider()
+            SwitchRow(
+                icon = Icons.Rounded.SystemUpdate,
+                title = "Automatic update check",
+                subtitle = "Checks about every 12 hours and sends a notification when a new build is ready",
+                checked = state.autoUpdateCheck,
+                onCheckedChange = { on ->
+                    onAutoChange(on)
+                    if (on) askNotifications()
+                },
+                tint = NexColors.Green
+            )
+            RowDivider()
+            ActionRow(
+                icon = Icons.Rounded.SystemUpdate,
+                tint = NexColors.Mint,
+                title = "Check for updates",
+                subtitle = "Look for a new build right now",
+                label = if (checking) "Checking…" else "Check",
+                labelColor = NexColors.Mint,
+                onClick = { startCheck() }
+            )
+            if (status != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    status ?: "",
+                    color = if (statusOk) NexColors.Mint else NexColors.Amber,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            val info = update
+            if (info != null) {
+                Spacer(Modifier.height(12.dp))
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Glass.fillFor(NexColors.Green))
+                        .border(1.dp, Glass.borderFor(NexColors.Green), RoundedCornerShape(18.dp))
+                        .padding(14.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        GlassPill("New · build ${info.build}", tint = NexColors.Green)
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            "v${info.versionName}",
+                            color = NexColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    if (info.notes.isNotBlank() && info.notes.length < 400) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            info.notes,
+                            color = NexColors.TextSecondary,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                    }
+                    Spacer(Modifier.height(12.dp))
+                    if (progress >= 0) {
+                        Text(
+                            "Downloading… $progress%",
+                            color = NexColors.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(7.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(Color.White.copy(alpha = 0.10f))
+                        ) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth((progress.coerceIn(0, 100)) / 100f)
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(NexColors.iridescent)
+                            )
+                        }
+                    } else {
+                        NexButton(
+                            text = if (apkFile != null) "Install update" else "Download & install",
+                            onClick = { downloadAndInstall() },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            if (errorText != null) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    errorText ?: "",
+                    color = NexColors.Amber,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp
+                )
+            }
+        }
     }
 }
 
@@ -406,6 +623,7 @@ private fun SettingsSection(
         GlassCard(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(26.dp),
+            tint = tint.copy(alpha = 0.55f),
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
         ) {
             Column(content = content)
@@ -430,8 +648,8 @@ private fun IconBadge(icon: ImageVector, tint: Color) {
         Modifier
             .size(40.dp)
             .clip(shape)
-            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.28f), tint.copy(alpha = 0.08f))))
-            .border(1.dp, Glass.borderFor(tint), shape),
+            .background(Brush.linearGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.08f))))
+            .border(1.dp, Glass.borderFor(tint.copy(alpha = 0.7f)), shape),
         contentAlignment = Alignment.Center
     ) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
@@ -467,7 +685,7 @@ private fun SwitchRow(
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
                 checkedThumbColor = NexColors.OnMint,
-                checkedTrackColor = NexColors.Mint,
+                checkedTrackColor = tint,
                 uncheckedThumbColor = NexColors.TextSecondary,
                 uncheckedTrackColor = NexColors.Surface3,
                 uncheckedBorderColor = NexColors.Outline
@@ -549,3 +767,6 @@ private fun openLink(context: Context, url: String) {
     } catch (_: Exception) {
     }
 }
+
+@Suppress("unused")
+private val unusedIcons = listOf(Icons.Rounded.CleaningServices, Icons.Rounded.Download)
