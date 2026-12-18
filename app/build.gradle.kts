@@ -8,7 +8,7 @@ val keystorePath = System.getenv("NEXFILE_KEYSTORE")
 val hasReleaseKeystore = keystorePath != null && file(keystorePath).exists()
 
 val appVersionCode = (System.getenv("NEXFILE_VERSION_CODE") ?: "2").toIntOrNull() ?: 2
-val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.2.1"
+val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.3.0"
 
 android {
     namespace = "com.nexfile.app"
@@ -41,7 +41,11 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = if (hasReleaseKeystore) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
+            // Never fall back to debug signing for a release build.
+            // The release keystore is required; assembleRelease fails without it (checked below).
+            if (hasReleaseKeystore) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
     }
 
@@ -66,12 +70,28 @@ android {
     }
 }
 
+// Guard: a release APK must always be signed with the release key, never the debug key.
+tasks.matching { it.name == "assembleRelease" || it.name == "bundleRelease" }.configureEach {
+    doFirst {
+        if (!hasReleaseKeystore) {
+            throw org.gradle.api.GradleException("Release keystore missing. Set NEXFILE_KEYSTORE to a valid keystore file before building a release APK.")
+        }
+    }
+}
+
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.work:work-runtime-ktx:2.10.0")
+    implementation("androidx.biometric:biometric:1.1.0")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+    implementation("net.lingala.zip4j:zip4j:2.11.5")
+    implementation("org.apache.commons:commons-compress:1.27.1")
+    implementation("org.tukaani:xz:1.10")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.github.junrar:junrar:7.5.5")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")

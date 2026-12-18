@@ -70,7 +70,7 @@ object FileRepository {
         "kt", "kts", "java", "js", "ts", "tsx", "jsx", "html", "htm", "css", "json", "xml", "py",
         "c", "cpp", "h", "hpp", "sh", "gradle", "properties", "yml", "yaml", "toml", "sql", "rb", "go", "rs", "php", "dart", "swift"
     )
-    private val editableExt = codeExt + setOf("ini", "cfg", "conf", "srt", "vtt", "env", "gitignore", "bat")
+    private val editableExt = codeExt + setOf("ini", "cfg", "conf", "srt", "vtt", "env", "gitignore", "bat", "bat")
 
     fun list(dir: File, showHidden: Boolean, sort: SortMode, ascending: Boolean): List<FileItem> {
         val children = try {
@@ -109,19 +109,25 @@ object FileRepository {
         return candidate
     }
 
-    fun copyRecursive(src: File, dst: File): Boolean {
+    fun copyRecursive(src: File, dst: File): Boolean = copyRecursive(src, dst, 0)
+
+    private fun copyRecursive(src: File, dst: File, depth: Int): Boolean {
+        if (depth > 40) return false
         return try {
             if (src.isDirectory) {
+                // Never copy a folder into itself or into one of its own children.
+                if (isInsideOrSame(src, dst)) return false
                 if (!dst.exists() && !dst.mkdirs()) return false
                 val children = src.listFiles() ?: return true
                 for (child in children) {
-                    if (!copyRecursive(child, File(dst, child.name))) return false
+                    if (!copyRecursive(child, File(dst, child.name), depth + 1)) return false
                 }
                 true
             } else {
+                if (src.canonicalPath == dst.canonicalPath) return false
                 dst.parentFile?.mkdirs()
                 src.inputStream().use { input ->
-                    dst.outputStream().use { output -> input.copyTo(output) }
+                    dst.outputStream().use { output -> input.copyTo(output, 64 * 1024) }
                 }
                 true
             }
@@ -131,7 +137,8 @@ object FileRepository {
     }
 
     fun moveRecursive(src: File, dst: File): Boolean {
-        if (src.isDirectory && dst.exists() && isInside(src, dst)) return false
+        // Moving a folder into itself would destroy data.
+        if (src.isDirectory && isInsideOrSame(src, dst)) return false
         try {
             if (src.renameTo(dst)) return true
         } catch (_: Exception) {
@@ -144,6 +151,16 @@ object FileRepository {
             child.canonicalPath.startsWith(parent.canonicalPath + File.separator)
         } catch (_: Exception) {
             false
+        }
+    }
+
+    private fun isInsideOrSame(parent: File, child: File): Boolean {
+        return try {
+            val p = parent.canonicalPath
+            val c = child.canonicalPath
+            c == p || c.startsWith(p + File.separator)
+        } catch (_: Exception) {
+            true
         }
     }
 
