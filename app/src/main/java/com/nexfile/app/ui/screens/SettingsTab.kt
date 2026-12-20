@@ -182,8 +182,8 @@ fun SettingsTab(vm: FilesViewModel) {
                 InfoRow(
                     icon = Icons.Rounded.AutoAwesome,
                     tint = NexColors.Violet,
-                    title = "Liquid Glass theme",
-                    subtitle = "Frosted glass cards with a bright specular edge, drifting aqua-indigo colour blobs and smooth motion"
+                    title = "Obsidian AMOLED theme",
+                    subtitle = "True black surfaces, deep sapphire glass cards, hairline ice edges and smooth spring motion"
                 )
             }
         }
@@ -495,7 +495,7 @@ private fun UpdatesSection(state: BrowserUiState, onAutoChange: (Boolean) -> Uni
             SwitchRow(
                 icon = Icons.Rounded.SystemUpdate,
                 title = "Automatic update check",
-                subtitle = "Checks about every 12 hours and sends a notification when a new build is ready",
+                subtitle = "Checks about every 12 hours and shows a notification and in-app prompt when a new build is ready",
                 checked = state.autoUpdateCheck,
                 onCheckedChange = { on ->
                     onAutoChange(on)
