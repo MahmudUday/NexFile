@@ -316,6 +316,7 @@ object ArchiveTools {
         password: String?,
         onProgress: (String) -> Unit = {}
     ): String? {
+        if (sources.isEmpty()) return "Nothing selected"
         return if (password.isNullOrEmpty()) {
             ZipManager.zip(sources, dest) { onProgress(it) }
         } else {
