@@ -1,6 +1,14 @@
 package com.nexfile.app.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -83,26 +91,45 @@ enum class ToolScreen {
 fun ToolsTab(vm: FilesViewModel) {
     var screen by remember { mutableStateOf(ToolScreen.HUB) }
     val back = { screen = ToolScreen.HUB }
-    when (screen) {
-        ToolScreen.HUB -> ToolsHub(onOpen = { screen = it })
-        ToolScreen.BATCH_RENAME -> BatchRenameScreen(onBack = back)
-        ToolScreen.DUPLICATES -> DuplicateFinderScreen(onBack = back)
-        ToolScreen.COMPARE -> FolderCompareScreen(onBack = back)
-        ToolScreen.CLEANUP -> CleanupCenterScreen(onBack = back)
-        ToolScreen.DOWNLOADS -> DownloadsScreen(vm = vm, onBack = back)
-        ToolScreen.ARCHIVES -> ArchiveScreen(onBack = back)
-        ToolScreen.PDF -> PdfStudioScreen(onBack = back)
-        ToolScreen.IMAGE -> ImageStudioScreen(onBack = back)
-        ToolScreen.JSON -> JsonFormatterScreen(onBack = back)
-        ToolScreen.OFFICE -> OfficePreviewScreen(onBack = back)
-        ToolScreen.APK -> ApkManagerScreen(onBack = back)
-        ToolScreen.QR -> QrShareScreen(onBack = back)
-        ToolScreen.VAULT -> VaultScreen(onBack = back)
-        ToolScreen.LOCK -> AppLockSettingsScreen(onBack = back)
-        ToolScreen.GALLERY -> GalleryScreen(vm = vm, onBack = back)
-        ToolScreen.MUSIC -> MusicScreen(onBack = back)
-        ToolScreen.HISTORY -> HistoryScreen(onBack = back)
-        ToolScreen.BACKUP -> BackupRestoreScreen(onBack = back)
+    AnimatedContent(
+        targetState = screen,
+        transitionSpec = {
+            val toHub = targetState == ToolScreen.HUB
+            if (toHub) {
+                (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(340, easing = FastOutSlowInEasing)) { -it / 10 }) togetherWith
+                    (fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { it / 14 })
+            } else {
+                (fadeIn(tween(280, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(360, easing = FastOutSlowInEasing)) { it / 10 }) togetherWith
+                    (fadeOut(tween(180, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(tween(260, easing = FastOutSlowInEasing)) { -it / 14 })
+            }
+        },
+        label = "toolScreen"
+    ) { t ->
+        when (t) {
+            ToolScreen.HUB -> ToolsHub(onOpen = { screen = it })
+            ToolScreen.BATCH_RENAME -> BatchRenameScreen(onBack = back)
+            ToolScreen.DUPLICATES -> DuplicateFinderScreen(onBack = back)
+            ToolScreen.COMPARE -> FolderCompareScreen(onBack = back)
+            ToolScreen.CLEANUP -> CleanupCenterScreen(onBack = back)
+            ToolScreen.DOWNLOADS -> DownloadsScreen(vm = vm, onBack = back)
+            ToolScreen.ARCHIVES -> ArchiveScreen(onBack = back)
+            ToolScreen.PDF -> PdfStudioScreen(onBack = back)
+            ToolScreen.IMAGE -> ImageStudioScreen(onBack = back)
+            ToolScreen.JSON -> JsonFormatterScreen(onBack = back)
+            ToolScreen.OFFICE -> OfficePreviewScreen(onBack = back)
+            ToolScreen.APK -> ApkManagerScreen(onBack = back)
+            ToolScreen.QR -> QrShareScreen(onBack = back)
+            ToolScreen.VAULT -> VaultScreen(onBack = back)
+            ToolScreen.LOCK -> AppLockSettingsScreen(onBack = back)
+            ToolScreen.GALLERY -> GalleryScreen(vm = vm, onBack = back)
+            ToolScreen.MUSIC -> MusicScreen(onBack = back)
+            ToolScreen.HISTORY -> HistoryScreen(onBack = back)
+            ToolScreen.BACKUP -> BackupRestoreScreen(onBack = back)
+        }
     }
 }
 

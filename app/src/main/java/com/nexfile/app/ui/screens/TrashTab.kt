@@ -125,7 +125,7 @@ fun TrashTab() {
     if (confirmEmpty) {
         AlertDialog(
             onDismissRequest = { confirmEmpty = false },
-            containerColor = Color(0xFF10182B),
+            containerColor = NexColors.Surface2,
             shape = RoundedCornerShape(28.dp),
             title = { Text("Empty Recycle Bin?", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
             text = {
@@ -159,7 +159,7 @@ fun TrashTab() {
     pendingDelete?.let { entry ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            containerColor = Color(0xFF10182B),
+            containerColor = NexColors.Surface2,
             shape = RoundedCornerShape(28.dp),
             title = { Text("Delete forever?", color = NexColors.TextPrimary, fontWeight = FontWeight.Bold, fontSize = 18.sp) },
             text = {

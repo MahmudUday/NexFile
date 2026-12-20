@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.6.0"
+  VERSION_NAME: "1.7.0"
 
 jobs:
   build:
@@ -91,7 +91,7 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/NexFile.apk
-          python3 -c 'import json, os; d = {"name": "NexFile " + os.environ["VERSION_NAME"] + " (build " + os.environ["BUILD_NUMBER"] + ")", "version": os.environ["VERSION_NAME"], "build": int(os.environ["BUILD_NUMBER"]), "apk": "https://github.com/MahmudUday/NexFile/releases/download/latest/NexFile.apk", "notes": "New in 1.6.0: update prompt when the app opens, RAR5 extraction, UTF-8 text detection, text files open in the editor again."}; json.dump(d, open("dist/version.json", "w"))'
+          python3 -c 'import json, os; d = {"name": "NexFile " + os.environ["VERSION_NAME"] + " (build " + os.environ["BUILD_NUMBER"] + ")", "version": os.environ["VERSION_NAME"], "build": int(os.environ["BUILD_NUMBER"]), "apk": "https://github.com/MahmudUday/NexFile/releases/download/latest/NexFile.apk", "notes": "Premium AMOLED redesign: true black background with deep sapphire glass\nSliding animated tab bar and smoother screen transitions\nAnimated update prompt with version number and full changelog\nUpdate notification stays in the notification bar while a build is waiting\nImproved dialog, button and list motion"}; json.dump(d, open("dist/version.json", "w"))'
           cat dist/version.json
           ls -lh dist
 
@@ -111,6 +111,13 @@ jobs:
           body: |
             NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
             Commit: ${{ github.sha }}
+
+            What's new in 1.7.0:
+            - Premium Obsidian AMOLED design: true black background, deep sapphire glass cards, hairline ice edges; old colour shades removed
+            - Sliding animated bottom navigation bar and smoother screen / Tools transitions
+            - In-app update pop-up with version number, installed vs new build strip and a full changelog
+            - Update notification now stays in the status bar whenever the app opens while an update is available; notification permission is asked on first launch
+            - Improved dialog, button and list animations
 
             What's new in 1.6.0:
             - Update prompt on app open: a dialog shows the new build with an Update now button that downloads and installs it
