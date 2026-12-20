@@ -8,69 +8,72 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 
 /**
- * Monochrome glass palette: pure black, true white and one iOS-style blue family.
- * Older token names (Mint, Violet, Pink, ...) are kept so every screen picks up the new
- * black/white/blue look without per-screen edits. Only Red stays for destructive actions.
+ * Obsidian AMOLED palette: true black (#000000), graphite glass and one deep sapphire
+ * accent with an ice-silver highlight. Champagne is kept only for warnings and red only
+ * for destructive actions. Older token names (Mint, Violet, Pink, ...) are aliases inside
+ * the sapphire family so every screen picks up the new look without per-screen edits.
  */
 object NexColors {
-    // Black base
+    // True AMOLED black base (pixels stay off)
     val Bg = Color(0xFF000000)
-    val BgGlow = Color(0xFF050B16)
-    val BgGlow2 = Color(0xFF0A1A30)
-    val Surface = Color(0xFF080B10)
-    val Surface2 = Color(0xFF0F141C)
-    val Surface3 = Color(0xFF171E29)
-    val Outline = Color(0xFF232C3A)
-    val TextPrimary = Color(0xFFF7FAFF)
-    val TextSecondary = Color(0xFF98A4B8)
+    val BgGlow = Color(0xFF03060E)
+    val BgGlow2 = Color(0xFF07102A)
+    val Surface = Color(0xFF05070B)
+    val Surface2 = Color(0xFF0A0D13)
+    val Surface3 = Color(0xFF12161F)
+    val Outline = Color(0xFF1A202C)
+    val TextPrimary = Color(0xFFF3F6FB)
+    val TextSecondary = Color(0xFF8A93A6)
 
-    // One blue family, light to deep (token names from the old theme are aliases)
-    val Mint = Color(0xFF4AA3FF)
-    val Teal = Color(0xFF2F7BEA)
-    val Sky = Color(0xFF8CC6FF)
-    val Blue = Color(0xFF4AA3FF)
-    val Indigo = Color(0xFF2A78F0)
-    val Violet = Color(0xFF7DBBFF)
-    val Lavender = Color(0xFFBBD9FF)
-    val Pink = Color(0xFF9CCBFF)
-    val Rose = Color(0xFF74B4FF)
-    val Red = Color(0xFFFF5A5F)
-    val Orange = Color(0xFFA9CCFF)
-    val Amber = Color(0xFFD3E5FF)
-    val Green = Color(0xFF6DB6FF)
-    val Cyan = Color(0xFF8CCBFF)
+    // Deep sapphire accent family, deep to ice
+    val Mint = Color(0xFF6E8BFF)
+    val Teal = Color(0xFF4A5FE0)
+    val Sky = Color(0xFF9FB4FF)
+    val Blue = Color(0xFF6E8BFF)
+    val Indigo = Color(0xFF3648B8)
+    val Violet = Color(0xFF8A9CFF)
+    val Lavender = Color(0xFFC2CEFF)
+    val Pink = Color(0xFFA3B3FF)
+    val Rose = Color(0xFF7C93FF)
+    val Red = Color(0xFFFF5C6E)
+    val Orange = Color(0xFFD8B678)
+    val Amber = Color(0xFFD8B678)
+    val Green = Color(0xFF7F93FF)
+    val Cyan = Color(0xFF9FB4FF)
     val OnMint = Color(0xFFFFFFFF)
 
     // Glass helpers
     val GlassWhite = Color(0xFFFFFFFF)
-    val GlassTint = Color(0xFFD6E7FF)
+    val GlassTint = Color(0xFFC6D3FF)
 
+    // Deep sapphire button gradient
     val accentGradient: Brush = Brush.linearGradient(
-        listOf(Color(0xFF1E74F0), Color(0xFF3E97FF), Color(0xFF8CC6FF))
+        listOf(Color(0xFF263A9E), Color(0xFF4A63E8), Color(0xFF8BA2FF))
     )
     val accentGradientSoft: Brush = Brush.linearGradient(
-        listOf(Mint.copy(alpha = 0.26f), Indigo.copy(alpha = 0.20f))
+        listOf(Mint.copy(alpha = 0.20f), Indigo.copy(alpha = 0.14f))
     )
+    // Ice-silver text shine
     val textGradient: Brush = Brush.linearGradient(
-        listOf(Color(0xFFFFFFFF), Color(0xFFC7DFFF), Color(0xFF86BFFF), Color(0xFFFFFFFF))
+        listOf(Color(0xFFFFFFFF), Color(0xFFD7E0FF), Color(0xFF9FB4FF), Color(0xFFFFFFFF))
     )
     val iridescent: Brush = Brush.linearGradient(
-        listOf(Color(0xFF2A7DF5), Color(0xFF5FA9FF), Color(0xFFB2D6FF), Color(0xFFEDF5FF))
+        listOf(Color(0xFF3248C4), Color(0xFF6E8BFF), Color(0xFFD3DDFF))
     )
     val glassEdge: Brush = Brush.linearGradient(
-        listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0.10f), Color.White.copy(alpha = 0.04f))
+        listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.06f), Color.White.copy(alpha = 0.02f))
     )
 }
 
-private val MonoGlassColors = darkColorScheme(
+private val ObsidianColors = darkColorScheme(
     primary = NexColors.Mint,
     onPrimary = NexColors.OnMint,
-    primaryContainer = Color(0xFF0B2C55),
+    primaryContainer = Color(0xFF101B47),
     onPrimaryContainer = NexColors.Sky,
     secondary = NexColors.Sky,
-    onSecondary = Color(0xFF06121F),
+    onSecondary = Color(0xFF060B1C),
     tertiary = NexColors.Indigo,
-    onTertiary = Color(0xFFF7FAFF),
+    onTertiary = Color(0xFFF3F6FB),
     background = NexColors.Bg,
     onBackground = NexColors.TextPrimary,
     surface = NexColors.Surface,
@@ -85,7 +88,7 @@ private val MonoGlassColors = darkColorScheme(
 @Composable
 fun NexFileTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = MonoGlassColors,
+        colorScheme = ObsidianColors,
         typography = Typography(),
         content = content
     )

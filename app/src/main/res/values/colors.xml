@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="nex_bg">#0A0E1A</color>
-    <color name="nex_icon_bg_start">#5EEAD4</color>
-    <color name="nex_icon_bg_end">#6366F1</color>
+    <color name="nex_bg">#000000</color>
+    <color name="nex_icon_bg_start">#8BA2FF</color>
+    <color name="nex_icon_bg_end">#1B2A6B</color>
 </resources>

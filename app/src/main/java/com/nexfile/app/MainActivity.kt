@@ -42,6 +42,9 @@ class MainActivity : FragmentActivity() {
             granted = hasAccess(this)
         }
 
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -51,6 +54,7 @@ class MainActivity : FragmentActivity() {
         applyHighestRefreshRate()
         UpdateManager.ensureChannel(this)
         UpdateManager.schedule(this, Prefs(this).autoUpdateCheck)
+        askNotificationPermission()
         granted = hasAccess(this)
         lockRequired = AppLock.isEnabled(this)
         unlocked = !lockRequired
@@ -110,6 +114,19 @@ class MainActivity : FragmentActivity() {
     override fun onResume() {
         super.onResume()
         granted = hasAccess(this)
+    }
+
+    /** Android 13+ needs the user's OK before an "update available" notification can show. */
+    private fun askNotificationPermission() {
+        try {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+                PackageManager.PERMISSION_GRANTED
+            ) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private fun requestAccess() {
