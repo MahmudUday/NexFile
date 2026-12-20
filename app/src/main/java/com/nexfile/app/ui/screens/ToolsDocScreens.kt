@@ -59,7 +59,7 @@ fun ArchiveScreen(onBack: () -> Unit) {
     if (mode == 1) {
         ToolFilePicker(
             title = "Extract archive",
-            subtitle = "ZIP, 7Z, TAR, GZIP, BZIP2, XZ and RAR (RAR4)",
+            subtitle = "ZIP, 7Z, TAR, GZIP, BZIP2, XZ and RAR (RAR4 and RAR5)",
             accept = { ArchiveTools.isArchive(it) },
             onBack = { mode = 0 },
             onPick = { list ->
@@ -180,7 +180,7 @@ fun ArchiveScreen(onBack: () -> Unit) {
                 )
             }
             notice?.let { ToolNote(it, if (noticeOk) NexColors.Mint else NexColors.Amber) }
-            ToolNote("Note: RAR5 and encrypted RAR archives are not supported by the built-in extractor.", NexColors.TextSecondary)
+            ToolNote("Note: RAR4 and RAR5 archives can be extracted. Password-protected RAR archives are not supported by the built-in extractor.", NexColors.TextSecondary)
         }
         busy?.let { OperationOverlay(it) }
     }
