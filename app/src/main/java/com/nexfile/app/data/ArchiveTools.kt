@@ -20,7 +20,7 @@ import java.io.OutputStream
 import java.util.Locale
 
 /**
- * Archive support for ZIP (with AES password), 7Z, TAR, GZIP, BZIP2, XZ and RAR (RAR4).
+ * Archive support for ZIP (with AES password), 7Z, TAR, GZIP, BZIP2, XZ and RAR (RAR4 and RAR5).
  * Every extraction goes through path-traversal checks and entry-count / total-size limits
  * to stop ZIP Slip and ZIP Bomb style archives.
  */
@@ -284,8 +284,6 @@ object ArchiveTools {
                 }
                 onProgress("Extracted $count files")
             }
-        } catch (e: com.github.junrar.exception.UnsupportedRarV5Exception) {
-            return "RAR5 archives are not supported by the built-in extractor. Use another app for this file."
         } catch (e: com.github.junrar.exception.UnsupportedRarEncryptedException) {
             return "Encrypted RAR archives are not supported by the built-in extractor."
         } catch (e: Exception) {
@@ -318,7 +316,6 @@ object ArchiveTools {
         password: String?,
         onProgress: (String) -> Unit = {}
     ): String? {
-        if (sources.isEmpty()) return "Nothing selected"
         return if (password.isNullOrEmpty()) {
             ZipManager.zip(sources, dest) { onProgress(it) }
         } else {

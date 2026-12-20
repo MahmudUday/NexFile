@@ -8,7 +8,7 @@ val keystorePath = System.getenv("NEXFILE_KEYSTORE")
 val hasReleaseKeystore = keystorePath != null && file(keystorePath).exists()
 
 val appVersionCode = (System.getenv("NEXFILE_VERSION_CODE") ?: "2").toIntOrNull() ?: 2
-val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.5.0"
+val appVersionName = System.getenv("NEXFILE_VERSION_NAME") ?: "1.6.0"
 
 android {
     namespace = "com.nexfile.app"
@@ -91,7 +91,7 @@ dependencies {
     implementation("org.apache.commons:commons-compress:1.27.1")
     implementation("org.tukaani:xz:1.10")
     implementation("com.google.zxing:core:3.5.3")
-    implementation("com.github.junrar:junrar:7.5.5")
+    implementation("com.github.junrar:junrar:8.1.2")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")

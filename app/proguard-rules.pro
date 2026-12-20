@@ -18,7 +18,7 @@
 -dontwarn org.apache.hadoop.**
 -dontwarn javax.annotation.**
 
-# Junrar (RAR4)
+# Junrar (RAR, including RAR5)
 -keep class com.github.junrar.** { *; }
 -dontwarn com.github.junrar.**
 
