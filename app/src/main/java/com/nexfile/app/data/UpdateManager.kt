@@ -265,10 +265,12 @@ object UpdateManager {
         }
     }
 
-    /** Posts a notification about a new build once per build number. */
+    /**
+     * Posts (or refreshes) the status-bar notification about a new build. It stays in the
+     * notification bar every time the app is opened while an update is waiting, and it is
+     * removed once the app is up to date again.
+     */
     fun notifyUpdate(context: Context, info: UpdateInfo) {
-        val prefs = Prefs(context)
-        if (prefs.notifiedBuild >= info.build) return
         ensureChannel(context)
         try {
             val intent = Intent(context, MainActivity::class.java).apply {
@@ -280,23 +282,40 @@ object UpdateManager {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+            val summary = info.notes.lines()
+                .map { it.trim().trimStart('-', '•', '*').trim() }
+                .filter { it.isNotEmpty() && !(it.endsWith(":") && it.length < 48) }
+                .take(4)
+                .joinToString("\n") { "• $it" }
+            val big = buildString {
+                append("NexFile ${info.versionName} (build ${info.build}) is ready.\n")
+                if (summary.isNotBlank()) append(summary).append("\n")
+                append("Tap to open NexFile and update.")
+            }
             val notification = NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("New NexFile build available")
-                .setContentText("Version ${info.versionName} (build ${info.build}) is ready. Open Settings to update.")
-                .setStyle(
-                    NotificationCompat.BigTextStyle().bigText(
-                        "NexFile ${info.versionName} (build ${info.build}) is ready. Open the app, go to Settings and tap Check for updates to install it."
-                    )
-                )
+                .setColor(0xFF6E8BFF.toInt())
+                .setContentTitle("Update available · NexFile ${info.versionName}")
+                .setContentText("Build ${info.build} is ready. Tap to update.")
+                .setStyle(NotificationCompat.BigTextStyle().bigText(big))
                 .setContentIntent(pending)
-                .setAutoCancel(true)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setCategory(NotificationCompat.CATEGORY_STATUS)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build()
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-            prefs.notifiedBuild = info.build
+            Prefs(context).notifiedBuild = info.build
         } catch (_: SecurityException) {
-            // Notification permission not granted yet; the update still shows in Settings.
+            // Notification permission not granted; the update prompt still shows inside the app.
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Removes the "update available" notification once the app is on the latest build. */
+    fun cancelNotification(context: Context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID)
         } catch (_: Exception) {
         }
     }
