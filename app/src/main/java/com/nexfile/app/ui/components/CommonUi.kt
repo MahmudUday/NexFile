@@ -256,14 +256,14 @@ fun NexButton(
             }
             .clip(shape)
             .background(if (enabled) NexColors.accentGradient else Brush.linearGradient(listOf(NexColors.Surface3, NexColors.Surface3)))
-            .border(1.dp, Color.White.copy(alpha = 0.35f), shape)
+            .border(1.dp, Color.White.copy(alpha = 0.20f), shape)
             .drawWithContent {
                 drawContent()
                 if (enabled) {
                     val x = size.width * sweep
                     drawRect(
                         brush = Brush.linearGradient(
-                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.30f), Color.Transparent),
+                            colors = listOf(Color.Transparent, Color.White.copy(alpha = 0.14f), Color.Transparent),
                             start = Offset(x - 120f, 0f),
                             end = Offset(x + 120f, size.height)
                         )
@@ -273,7 +273,7 @@ fun NexButton(
             .clickable(
                 enabled = enabled,
                 interactionSource = interaction,
-                indication = ripple(color = Color.White.copy(alpha = 0.3f)),
+                indication = ripple(color = Color.White.copy(alpha = 0.22f)),
                 onClick = onClick
             )
             .padding(horizontal = 20.dp, vertical = 14.dp),

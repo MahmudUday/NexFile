@@ -76,7 +76,7 @@ fun ScreenHeader(
                         fontSize = 27.sp,
                         fontWeight = FontWeight.ExtraBold,
                         brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFFFFFFFF), Color(0xFFC7DFFF), Color(0xFF86BFFF), Color(0xFFFFFFFF)),
+                            colors = listOf(Color(0xFFFFFFFF), Color(0xFFD7E0FF), Color(0xFF9FB4FF), Color(0xFFFFFFFF)),
                             start = Offset((shift - 0.3f) * 620f, 0f),
                             end = Offset((shift + 0.7f) * 620f, 150f)
                         ),
