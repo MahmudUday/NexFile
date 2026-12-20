@@ -22,6 +22,7 @@ import com.nexfile.app.MainActivity
 import com.nexfile.app.R
 import org.json.JSONObject
 import java.io.File
+import java.io.FileInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -111,21 +112,55 @@ object UpdateManager {
         }
     }
 
-    private fun httpGet(url: String): String {
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+    private fun openConnection(url: String): HttpURLConnection {
+        return (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
-            connectTimeout = 12000
-            readTimeout = 15000
-            setRequestProperty("Accept", "application/vnd.github+json")
+            instanceFollowRedirects = false
+            useCaches = false
+            connectTimeout = 15000
+            readTimeout = 30000
             setRequestProperty("User-Agent", "NexFile/${BuildConfig.VERSION_NAME}")
+            setRequestProperty("Cache-Control", "no-cache")
+        }
+    }
+
+    /** Opens a GitHub download link and follows redirects by hand (GitHub moves files to another host). */
+    private fun openWithRedirects(url: String): HttpURLConnection {
+        var current = url
+        for (hop in 0 until 5) {
+            val conn = openConnection(current)
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val location = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (location.isNullOrBlank()) throw IllegalStateException("Server returned $code")
+                current = if (location.startsWith("http")) location else URL(URL(current), location).toString()
+                continue
+            }
+            if (code !in 200..299) {
+                conn.disconnect()
+                throw IllegalStateException("Server returned $code")
+            }
+            return conn
+        }
+        throw IllegalStateException("Too many redirects")
+    }
+
+    private fun httpGet(url: String): String {
+        val conn = openWithRedirects(url).apply {
+            setRequestProperty("Accept", "application/vnd.github+json")
         }
         try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("Server returned $code")
             return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
         }
+    }
+
+    /** The update file already downloaded on this device, if it is complete. */
+    fun existingDownload(context: Context): File? {
+        val file = File(updateDir(context), "NexFile-update.apk")
+        return if (file.isFile && file.length() > 100_000L) file else null
     }
 
     fun updateDir(context: Context): File {
@@ -139,16 +174,14 @@ object UpdateManager {
     fun download(context: Context, url: String, onProgress: (Int) -> Unit): File {
         val dest = File(updateDir(context), "NexFile-update.apk")
         val part = File(updateDir(context), "NexFile-update.apk.part")
-        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            connectTimeout = 15000
-            readTimeout = 30000
-            setRequestProperty("User-Agent", "NexFile/${BuildConfig.VERSION_NAME}")
+        val conn = try {
+            openWithRedirects(url)
+        } catch (e: IllegalStateException) {
+            val msg = e.message ?: ""
+            if (msg.startsWith("Server returned")) throw IllegalStateException("Download failed (${msg.removePrefix("Server returned ")})")
+            throw e
         }
         try {
-            val code = conn.responseCode
-            if (code !in 200..299) throw IllegalStateException("Download failed ($code)")
             val total = conn.contentLengthLong
             var done = 0L
             var lastPercent = -1
@@ -171,7 +204,17 @@ object UpdateManager {
                     output.flush()
                 }
             }
-            if (part.length() < 100_000L) throw IllegalStateException("Downloaded file looks incomplete")
+            if (part.length() < 100_000L) {
+                part.delete()
+                throw IllegalStateException("Downloaded file looks incomplete")
+            }
+            // An APK is a ZIP file: it must start with "PK". This catches error pages saved by mistake.
+            val magic = ByteArray(2)
+            FileInputStream(part).use { it.read(magic) }
+            if (magic[0] != 'P'.code.toByte() || magic[1] != 'K'.code.toByte()) {
+                part.delete()
+                throw IllegalStateException("The downloaded file is not an APK. Please try again later.")
+            }
             if (dest.exists()) dest.delete()
             if (!part.renameTo(dest)) throw IllegalStateException("Could not save the update file")
             onProgress(100)

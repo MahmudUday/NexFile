@@ -9,7 +9,7 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.5.0"
+  VERSION_NAME: "1.6.0"
 
 jobs:
   build:
@@ -91,7 +91,7 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk dist/NexFile.apk
-          python3 -c 'import json, os; d = {"name": "NexFile " + os.environ["VERSION_NAME"] + " (build " + os.environ["BUILD_NUMBER"] + ")", "version": os.environ["VERSION_NAME"], "build": int(os.environ["BUILD_NUMBER"]), "apk": "https://github.com/MahmudUday/NexFile/releases/download/latest/NexFile.apk", "notes": "In-app update check fixed: reads version.json from the release, so the GitHub API 403 error is gone. Includes all 1.4.0 features."}; json.dump(d, open("dist/version.json", "w"))'
+          python3 -c 'import json, os; d = {"name": "NexFile " + os.environ["VERSION_NAME"] + " (build " + os.environ["BUILD_NUMBER"] + ")", "version": os.environ["VERSION_NAME"], "build": int(os.environ["BUILD_NUMBER"]), "apk": "https://github.com/MahmudUday/NexFile/releases/download/latest/NexFile.apk", "notes": "New in 1.6.0: update prompt when the app opens, RAR5 extraction, UTF-8 text detection, text files open in the editor again."}; json.dump(d, open("dist/version.json", "w"))'
           cat dist/version.json
           ls -lh dist
 
@@ -111,6 +111,13 @@ jobs:
           body: |
             NexFile ${{ env.VERSION_NAME }} (build ${{ github.run_number }})
             Commit: ${{ github.sha }}
+
+            What's new in 1.6.0:
+            - Update prompt on app open: a dialog shows the new build with an Update now button that downloads and installs it
+            - Update downloader follows GitHub redirects itself and checks the downloaded file is a real APK
+            - RAR5 archives can now be extracted (junrar 8.1.2)
+            - Fixed: .txt, .md, .log and .csv files open in the text editor again
+            - Files without an extension are detected as text even with Bengali and other Unicode text
 
             What's new in 1.5.0:
             - In-app update check no longer fails with 403: it reads version.json from the release instead of the rate-limited GitHub API
