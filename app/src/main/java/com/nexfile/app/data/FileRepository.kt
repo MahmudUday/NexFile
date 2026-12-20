@@ -77,7 +77,7 @@ object FileRepository {
         "kt", "kts", "java", "js", "ts", "tsx", "jsx", "html", "htm", "css", "json", "xml", "py",
         "c", "cpp", "h", "hpp", "sh", "gradle", "properties", "yml", "yaml", "toml", "sql", "rb", "go", "rs", "php", "dart", "swift"
     )
-    private val editableExt = codeExt + setOf("ini", "cfg", "conf", "srt", "vtt", "env", "gitignore", "bat", "bat")
+    private val editableExt = codeExt + setOf("ini", "cfg", "conf", "srt", "vtt", "env", "gitignore", "bat", "txt", "log", "csv", "md", "markdown")
 
     fun list(dir: File, showHidden: Boolean, sort: SortMode, ascending: Boolean): List<FileItem> {
         val children = try {
@@ -476,16 +476,54 @@ object FileRepository {
         if (b.u(0) == 0x00 && b.u(1) == 0x00 && b.u(2) == 0x01 && b.u(3) == 0x00) return "ico"
         if ((b.ascii(0, "II*") && b.u(3) == 0) || (b.ascii(0, "MM") && b.u(2) == 0 && b.u(3) == 0x2A)) return "tiff"
         if (b.u(0) == 0x42 && b.u(1) == 0x4D && n >= 14) return "bmp"
-        // Plain text: all checked bytes are printable ASCII or white space.
-        var printable = 0
-        var checked = 0
-        for (i in 0 until minOf(n, 512)) {
-            val c = b.u(i)
-            if (c == 0) break
-            checked++
-            if (c == 9 || c == 10 || c == 13 || c in 32..126) printable++
+        // Plain text: valid UTF-8 with no control bytes other than tab, newline and carriage return.
+        // This also detects text in Bengali and other non-Latin scripts.
+        if (n >= 8) {
+            val limit = minOf(n, 512)
+            var i = 0
+            var ok = true
+            while (i < limit) {
+                val c = b.u(i)
+                if (c < 0x80) {
+                    if (c == 9 || c == 10 || c == 13 || c in 32..126) {
+                        i++
+                    } else {
+                        ok = false
+                        break
+                    }
+                } else {
+                    val len = when {
+                        c and 0xE0 == 0xC0 -> 2
+                        c and 0xF0 == 0xE0 -> 3
+                        c and 0xF8 == 0xF0 -> 4
+                        else -> 0
+                    }
+                    if (len == 0) {
+                        ok = false
+                        break
+                    }
+                    if (i + len > limit) break // sample ends in the middle of a character
+                    var cp = c and (0xFF shr len)
+                    for (k in 1 until len) {
+                        val cc = b.u(i + k)
+                        if (cc and 0xC0 != 0x80) {
+                            ok = false
+                            break
+                        }
+                        cp = (cp shl 6) or (cc and 0x3F)
+                    }
+                    if (!ok) break
+                    // Reject overlong forms, surrogates, C1 controls and values beyond Unicode.
+                    val min = when (len) { 2 -> 0x80; 3 -> 0x800; else -> 0x10000 }
+                    if (cp < min || cp in 0x80..0x9F || cp in 0xD800..0xDFFF || cp > 0x10FFFF) {
+                        ok = false
+                        break
+                    }
+                    i += len
+                }
+            }
+            if (ok && i >= 8) return "txt"
         }
-        if (checked >= 8 && printable == checked) return "txt"
         return null
     }
 
